@@ -1947,12 +1947,14 @@ Private Sub ATIL_CIZ(ByVal ws As Worksheet, ByVal ilSec As String)
     If gec Then AN_YAS_YAZ ws, AN_EN_ESKI(CDbl(bilgi(0)), CDbl(bilgi(1))), "ATIL STOK (MB51)"
     If Not gec Then GoTo son
 
-    '--- gorunum sekmeleri: ozet / transfer / liste (tek bolum gosterilir, sayfa kisa kalir)
-    gAd = Array("NE YAPILMALI", "ÖZET  •  kategori ve karne", "ATIL LÝSTESÝ  •  " & liste.Count & " kalem", "TRANSFER LÝSTESÝ  " & ChrW(8594))
-    gKod = Array("ISLEM", "OZET", "LISTE", "GIT")
-    bw2 = (w - 3 * 8) / 4
+    '--- gorunum sekmeleri: ne yapilmali / ozet / liste (tek bolum gosterilir, sayfa kisa kalir). TRANSFER LISTESI dugmesi yok:
+    ' o liste atil disi (fazla stok, kritik stok) kazanclari da icerir; atil transferleri NE YAPILMALI'da.
+    If Not Y_SEKIL(ws, "ATIL_GOR_3") Is Nothing Then Y_SEKIL(ws, "ATIL_GOR_3").Delete
+    gAd = Array("NE YAPILMALI", "ÖZET  •  kategori ve karne", "ATIL LÝSTESÝ  •  " & liste.Count & " kalem")
+    gKod = Array("ISLEM", "OZET", "LISTE")
+    bw2 = (w - 2 * 8) / 3
     y = ws.Rows(10).top + 1
-    For i = 0 To 3
+    For i = 0 To 2
         If CStr(gKod(i)) = "GIT" Then
             Set s = Y_DUGME(ws, "ATIL_GOR_" & i, CStr(gAd(i)), i * (bw2 + 8), y, bw2, 28, RGB(39, 160, 94), "AKSORA_TRANSFER_AC")
             s.TextFrame2.TextRange.Font.Size = 11
@@ -4433,7 +4435,7 @@ End Function
 Private Sub TR_CIZ(ByVal ws As Worksheet, ByVal ilSec As String)
     Dim liste As Collection, saTarih As Date, okuma As Variant, x As Variant, w As Double, s As Shape, y As Double, kw As Double, bw As Double
     Dim i As Long, r As Long, a1 As Long, n As Long, il As Variant, sw As Double, sonuc() As Variant, top As Double, nT As Long, nK As Long
-    Dim enIyi As String, sec As Boolean
+    Dim enIyi As String, sec As Boolean, topA As Double
     ws.Unprotect ""
     Y_SAYFA_SIFIRLA ws
     For i = ws.Shapes.Count To 1 Step -1
@@ -4451,21 +4453,23 @@ Private Sub TR_CIZ(ByVal ws As Worksheet, ByVal ilSec As String)
     For Each x In liste
         If ilSec = "TUM" Or x(0) = ilSec Or x(1) = ilSec Then
             n = n + 1: top = top + x(7)
+            If x(5) > 0 Then topA = topA + x(7) * x(15) / x(5)
             If x(10) = "TRANSFER" Then nT = nT + 1 Else nK = nK + 1
             If Len(enIyi) = 0 Then enIyi = Left$(CStr(x(4)), 28) & "  •  " & AKSORA_SAYI_METNI(x(7), "#,##0") & " TL"
         End If
     Next x
     If Len(enIyi) = 0 Then enIyi = "-"
     ws.Range("BZ21").Value2 = Round(top, 2): ws.Range("BZ21").NumberFormat = "#,##0.00 ""TL"""
-    ws.Range("BZ22").Value2 = nT: ws.Range("BZ23").Value2 = nK: ws.Range("BZ22:BZ23").NumberFormat = "#,##0"
+    ws.Range("BZ22").Value2 = Round(topA, 2): ws.Range("BZ23").Value2 = Round(top - topA, 2)
+    ws.Range("BZ22:BZ23").NumberFormat = "#,##0.00 ""TL"""
     ws.Range("BZ24").Value2 = enIyi
     ws.Range(ws.Rows(3), ws.Rows(6)).RowHeight = 16.95
     ws.Rows(7).RowHeight = 10: ws.Rows(8).RowHeight = 30: ws.Rows(9).RowHeight = 18
     y = ws.Rows(3).top + 1
     kw = (w - 3 * 12) / 4
     Y_KPI ws, 1, 0, y, kw, 63.7, "TOPLAM KAZANÇ (SATIN ALINMAYAN)", "$BZ$21", RGB(39, 160, 94)
-    Y_KPI ws, 2, kw + 12, y, kw, 63.7, "ÝLLER ARASI TRANSFER", "$BZ$22", RGB(35, 119, 204)
-    Y_KPI ws, 3, 2 * (kw + 12), y, kw, 63.7, "KENDÝ ATIL STOÐUNDAN", "$BZ$23", RGB(220, 38, 38)
+    Y_KPI ws, 2, kw + 12, y, kw, 63.7, "ATIL STOKTAN (nakil + kendi deposu)", "$BZ$22", RGB(220, 38, 38)
+    Y_KPI ws, 3, 2 * (kw + 12), y, kw, 63.7, "FAZLA STOKTAN (atýl deðil)", "$BZ$23", RGB(35, 119, 204)
     Y_KPI ws, 4, 3 * (kw + 12), y, kw, 63.7, "EN ÇOK KAZANDIRAN", "$BZ$24", RGB(12, 45, 79)
     Set s = Y_SEKIL(ws, "Y_KPI_DEGER_4")
     If Not s Is Nothing Then s.TextFrame2.TextRange.Font.Size = 13
@@ -4487,8 +4491,9 @@ Private Sub TR_CIZ(ByVal ws As Worksheet, ByVal ilSec As String)
     If IsArray(okuma) Then AN_YAS_YAZ ws, AN_EN_ESKI(CDbl(okuma(0)), CDbl(okuma(1))), "ATIL STOK (MB51)"
     If saTarih > 0 Then AN_YAS_YAZ ws, CDbl(saTarih), "SATINALMA (ME5A / ME2N)"
     r = 11
-    Y_BOLUM ws, r, "YAPILACAKLAR  •  " & n & " kalem  •  " & AKSORA_SAYI_METNI(Round(top, 2), "#,##0.00") & " TL kazanç", _
-        "En çok kazandýran üstte. Baþlýktaki filtrelerle gönderen / alan il seçilebilir.", 9
+    Y_BOLUM ws, r, "YAPILACAKLAR  •  " & n & " kalem  •  " & AKSORA_SAYI_METNI(Round(top, 2), "#,##0.00") & " TL kazanç  (atýl stoktan " & _
+        AKSORA_SAYI_METNI(Round(topA, 2), "#,##0.00") & " TL, fazla stoktan " & AKSORA_SAYI_METNI(Round(top - topA, 2), "#,##0.00") & " TL)", _
+        "En çok kazandýran üstte. Fazla stok atýl deðildir: 12 aylýk ihtiyacýn üstündeki yeni stok.", 9
     ws.Rows(r).RowHeight = 30
     r = r + 1
     Y_BASLIK_SATIRI ws.Range(ws.Cells(r, 1), ws.Cells(r, 9)), Array("Nereden", "Nereye", "Malzeme", "Kýsa metin", "Miktar", "Birim", _
@@ -4550,7 +4555,7 @@ End Sub
 Public Sub AKSORA_TRANSFER_EXCEL()
     Dim liste As Collection, saTarih As Date, okuma As Variant, wb As Workbook, c As Worksheet, ac As Boolean, ev As Boolean
     Dim veri() As Variant, x As Variant, n As Long, i As Long, j As Long, il As Variant, sonuc As String, no As Long, metin As String
-    Dim sayfalar As Collection, top As Double, ust As String
+    Dim sayfalar As Collection, top As Double, ust As String, topA As Double
     AKSORA_DONUS_KAYDET True
     ac = AKSORA_BEKLE_AC("AKSORA  |  TRANSFER LÝSTESÝ", "Transfer listesi hazýrlanýyor...", 0.1)
     ev = application.EnableEvents
@@ -4577,9 +4582,12 @@ Public Sub AKSORA_TRANSFER_EXCEL()
     For i = 2 To sayfalar.Count: wb.Worksheets.Add After:=wb.Worksheets(wb.Worksheets.Count): Next i
     For i = 1 To sayfalar.Count
         il = sayfalar(i)
-        n = 0: top = 0
+        n = 0: top = 0: topA = 0
         For Each x In liste
-            If il = "TUM" Or x(0) = il Then n = n + 1: top = top + x(7)
+            If il = "TUM" Or x(0) = il Then
+                n = n + 1: top = top + x(7)
+                If x(5) > 0 Then topA = topA + x(7) * x(15) / x(5)
+            End If
         Next x
         ReDim veri(1 To n, 1 To 12)
         j = 0
@@ -4597,6 +4605,8 @@ Public Sub AKSORA_TRANSFER_EXCEL()
         Else
             ust = "TRANSFER LÝSTESÝ  |  " & Y_IL_ADI(CStr(il)) & " gönderecek  |  " & AKSORA_SAYI_METNI(Round(top, 2), "#,##0.00") & " TL kazanç"
         End If
+        ust = ust & "  (atýl stoktan " & AKSORA_SAYI_METNI(Round(topA, 2), "#,##0.00") & " TL  •  fazla stoktan " & _
+            AKSORA_SAYI_METNI(Round(top - topA, 2), "#,##0.00") & " TL)"
         AKSORA_EXCEL_SAYFA c, Array("Nereden", "Nereye", "Sistem", "Malzeme", "Kýsa metin", "Miktar", "Birim", "Kazanç (TL)", _
             "Ne yapýlacak", "Gerekçe: gönderen il (neden verebilir)", "Gerekçe: alan il (neden ihtiyacý var)", "Kazanç hesabý"), veri, n, _
             Array(11, 11, 7, 12, 30, 10, 6, 15, 40, 62, 62, 40), _
@@ -4651,7 +4661,8 @@ Private Sub TR_KURAL_SAYFA(ByVal wb As Workbook)
         "7. Düzensiz kullaným (son 6 ayýn 3'ünden azýnda kullaným) kritik sayýlmaz. Adetli malzemede miktarlar tam sayýdýr.", _
         "8. Ayný atýl / fazla stok iki kez önerilmez (paylaþtýrmalý). Ayný rota ve malzeme tek satýrdýr; belgeler 'Ne yapýlacak' sütununda tek tek yazýlýr.", _
         "9. Kazanç = miktar x alan ilin AKSORA stok birim deðeri (stok deðeri / stok miktarý); alan ilde stok yoksa stoðu olan ilk ilin birim deðeri. Satýn alýnmayan tutardýr.", _
-        "10. Liste en çok kazandýrandan baþlar. Her il sayfasý o ilin GÖNDERECEÐÝ (ve kendi deposundan kullanacaðý) kalemleri gösterir.")
+        "10. Liste en çok kazandýrandan baþlar. Her il sayfasý o ilin GÖNDERECEÐÝ (ve kendi deposundan kullanacaðý) kalemleri gösterir.", _
+        "11. Baþlýktaki kazanç ikiye ayrýlýr: ATIL stoktan (24 aydan eski stoðun kullanýlmasý) ve FAZLA stoktan (atýl olmayan, 12 aylýk ihtiyacýn üstündeki stok). Atýl stok azaltma hedefi için 'atýl stoktan' tutarýna bakýlýr.")
     ' Kurallar 5. satirdan (Excel kitabi ilk 4 satiri baslik olarak sabitler).
     c.Cells(1, 1).Value2 = t(0)
     For i = 2 To UBound(t)
@@ -6211,6 +6222,7 @@ Public Sub AKSORA_ATIL_EXCEL()
     Dim c As Collection, bilgi As Variant, x As Variant, wb As Workbook, ac As Boolean, ev As Boolean, no As Long, metin As String
     Dim satir() As Variant, anah() As String, idx() As Long, n As Long, i As Long, j As Long, sayfa As Long, kendi As String
     Dim iller As Collection, il As Variant, veri() As Variant, m As Long, top As Double, yol As String, ws As Worksheet, k As Long
+    Dim isD As Object, o As Variant, ik As String, topAt As Double
     If AKSORA_V11_MESGUL Or AKSORA_ATIL_CALISIYOR Then Exit Sub
     AKSORA_DONUS_KAYDET True
     ac = AKSORA_BEKLE_AC("AKSORA  |  ATIL STOK", "Atýl stok listesi Excel'e hazýrlanýyor...", 0.1)
@@ -6219,6 +6231,12 @@ Public Sub AKSORA_ATIL_EXCEL()
     application.EnableEvents = False: application.ScreenUpdating = False
     AN_ONB_AC
     Set c = ATIL_HESAPLA(bilgi)
+    ' Ne yapilmali (ATIL STOK sayfasindaki NE YAPILMALI ile ayni hesap): il|sistem|malzeme -> eylemler
+    Set isD = CreateObject("Scripting.Dictionary"): isD.CompareMode = vbTextCompare
+    For Each o In ATIL_ISLEM_HESAPLA(c, "TUM")
+        ik = CStr(o(13)) & "|" & CStr(o(2)) & "|" & CStr(o(3))
+        isD(ik) = IIf(isD.Exists(ik), isD(ik) & "  •  ", "") & CStr(o(9)) & " " & ADM_ADET(o(6)) & " " & CStr(o(8)) & ": " & CStr(o(12))
+    Next o
     AN_ONB_KAPAT
     For Each x In c
         If x(10) >= 1 Then n = n + 1
@@ -6248,16 +6266,19 @@ Public Sub AKSORA_ATIL_EXCEL()
     AKSORA_DONUS_KAYDET
     Set wb = Workbooks.Add(xlWBATWorksheet)
     For Each il In iller
-        m = 0: top = 0
+        m = 0: top = 0: topAt = 0
         For i = 1 To n
             x = satir(idx(i))
-            If il = "TUM" Or CStr(x(0)) = il Then m = m + 1: top = top + Round(x(22), 2)
+            If il = "TUM" Or CStr(x(0)) = il Then
+                m = m + 1: top = top + Round(x(22), 2)
+                If IsArray(x(19)) Then topAt = topAt + Round(x(19)(3), 2)
+            End If
         Next i
         If m > 0 Then
             sayfa = sayfa + 1
             If sayfa > wb.Worksheets.Count Then wb.Worksheets.Add After:=wb.Worksheets(wb.Worksheets.Count)
             Set ws = wb.Worksheets(sayfa)
-            ReDim veri(1 To m, 1 To 14)
+            ReDim veri(1 To m, 1 To 16)
             j = 0
             For i = 1 To n
                 x = satir(idx(i))
@@ -6265,30 +6286,40 @@ Public Sub AKSORA_ATIL_EXCEL()
                     j = j + 1
                     veri(j, 1) = Y_IL_ADI(CStr(x(0))): veri(j, 2) = x(1): veri(j, 3) = CStr(x(3)): veri(j, 4) = x(4)
                     veri(j, 5) = x(5): veri(j, 6) = ATIL_DEPO_METIN(x(15)): veri(j, 7) = x(6): veri(j, 8) = x(7)
-                    veri(j, 9) = x(21): veri(j, 10) = Round(x(22), 2): veri(j, 11) = CStr(x(9)): veri(j, 12) = x(11)
-                    veri(j, 13) = ATIL_DURUM_ADI(CLng(x(10)))
-                    If Len(x(13)) > 0 Then veri(j, 14) = Y_IL_ADI(CStr(x(13))) & " (" & x(18) & ")" Else veri(j, 14) = vbNullString
+                    ' Riskli miktar ikiye ayrilir: ATIL (24 aydan eski) ve atila yaklasan (18-24 ay); ATIL satirinda da yaklasan kisim olabilir.
+                    If IsArray(x(20)) Then
+                        veri(j, 9) = Round(x(20)(3), 3): veri(j, 10) = Round(x(19)(3), 2): veri(j, 11) = Round(x(20)(1) + x(20)(2), 3)
+                    End If
+                    veri(j, 12) = Round(x(22), 2): veri(j, 13) = CStr(x(9)): veri(j, 14) = x(11)
+                    veri(j, 15) = ATIL_DURUM_ADI(CLng(x(10)))
+                    ik = CStr(x(0)) & "|" & CStr(x(1)) & "|" & CStr(x(3))
+                    If isD.Exists(ik) Then veri(j, 16) = isD(ik) Else veri(j, 16) = vbNullString
                 End If
             Next i
             AKSORA_EXCEL_SAYFA ws, Array("Ýl", "Sistem", "Malzeme", "Taným", "Kategori", "Depolar (adet)", "Stok", "Birim", _
-                "Riskli miktar", "Riskli deðer (TL)", "Riskli giriþ", "Gün sayacý", "Durum", "Transfer önerisi"), veri, m, _
-                Array(12, 8, 13, 42, 11, 34, 11, 7, 12, 17, 12, 18, 13, 22), _
-                Array("@", "@", "0", "@", "@", "@", "General", "@", "General", "#,##0.00 ""TL""", "@", "@", "@", "@"), _
-                Array(xlCenter, xlCenter, xlCenter, xlLeft, xlCenter, xlLeft, xlRight, xlCenter, xlRight, xlRight, xlCenter, xlCenter, xlCenter, xlLeft), _
-                "ATIL STOK  |  " & IIf(il = "TUM", "Tüm iller", Y_IL_ADI(CStr(il))) & "  |  " & m & " kalem  |  riskli deðer " & _
-                    AKSORA_SAYI_METNI(Round(top, 2), "#,##0.00") & " TL", _
-                "Atýl: 24 aydan eski giriþ; 3 / 6 ay kaldý: atýla yaklaþan  •  D, K ve yüklenici depolarý", _
+                "Atýl miktar (24 aydan eski)", "Atýl deðer (TL)", "Atýla yaklaþan miktar (18-24 ay)", "Riskli deðer toplam (TL)", _
+                "En yeni atýl / riskli giriþ", "Gün sayacý", "Durum", "Ne yapýlmalý (ATIL STOK sayfasýyla ayný)"), veri, m, _
+                Array(11, 7, 12, 38, 10, 28, 10, 6, 12, 16, 13, 16, 12, 16, 12, 70), _
+                Array("@", "@", "0", "@", "@", "@", "General", "@", "General", "#,##0.00 ""TL""", "General", "#,##0.00 ""TL""", "@", "@", "@", "@"), _
+                Array(xlCenter, xlCenter, xlCenter, xlLeft, xlCenter, xlLeft, xlRight, xlCenter, xlRight, xlRight, xlRight, xlRight, xlCenter, _
+                    xlCenter, xlCenter, xlLeft), _
+                "ATIL STOK  |  " & IIf(il = "TUM", "Tüm iller", Y_IL_ADI(CStr(il))) & "  |  " & m & " kalem  |  atýl deðer " & _
+                    AKSORA_SAYI_METNI(Round(topAt, 2), "#,##0.00") & " TL  •  riskli deðer toplam " & AKSORA_SAYI_METNI(Round(top, 2), "#,##0.00") & " TL", _
+                "Atýl: stoðun 24 aydan eski giriþe ait kýsmý; atýla yaklaþan: 18-24 ay  •  D, K ve yüklenici depolarý  •  Deðer: miktar x AKSORA stok birim deðeri", _
                 IIf(il = "TUM", "Tüm Ýller", Y_IL_ADI(CStr(il)) & IIf(CStr(il) = kendi, " (kendi)", "")), Empty
             AKSORA_V13_MIKTAR_BICIMI ws.Range(ws.Cells(5, 7), ws.Cells(m + 4, 7))
             AKSORA_V13_MIKTAR_BICIMI ws.Range(ws.Cells(5, 9), ws.Cells(m + 4, 9))
+            AKSORA_V13_MIKTAR_BICIMI ws.Range(ws.Cells(5, 11), ws.Cells(m + 4, 11))
             For k = 1 To m
-                Select Case CStr(veri(k, 13))
-                    Case "ATIL": ws.Cells(k + 4, 13).Interior.Color = RGB(220, 38, 38): ws.Cells(k + 4, 13).Font.Color = vbWhite
-                    Case "3 AY KALDI": ws.Cells(k + 4, 13).Interior.Color = RGB(253, 186, 116)
-                    Case "6 AY KALDI": ws.Cells(k + 4, 13).Interior.Color = RGB(254, 240, 138)
+                Select Case CStr(veri(k, 15))
+                    Case "ATIL": ws.Cells(k + 4, 15).Interior.Color = RGB(220, 38, 38): ws.Cells(k + 4, 15).Font.Color = vbWhite
+                    Case "3 AY KALDI": ws.Cells(k + 4, 15).Interior.Color = RGB(253, 186, 116)
+                    Case "6 AY KALDI": ws.Cells(k + 4, 15).Interior.Color = RGB(254, 240, 138)
                 End Select
             Next k
-            ws.Range(ws.Cells(5, 13), ws.Cells(m + 4, 13)).Font.bold = True
+            ws.Range(ws.Cells(5, 15), ws.Cells(m + 4, 15)).Font.bold = True
+            ws.Range(ws.Cells(5, 9), ws.Cells(m + 4, 10)).Font.bold = True
+            ws.Range(ws.Cells(5, 16), ws.Cells(m + 4, 16)).WrapText = True
         End If
     Next il
     wb.Worksheets(1).Activate

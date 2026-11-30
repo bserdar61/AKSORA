@@ -1031,3 +1031,15 @@ AKSORA\KAYITLAR           AKSORA_SAP_TESHIS.txt, AKSORA_BIRIM/TASARIM_ONCESI_* y
   6 ay sarf, fazla hesabı, listedeki toplam çıkış ve kalan + yeterlilik), 13 alan gerekçesi (belge ayrıntısı ya da stok/sarf/durum/
   3 aylık ihtiyaç/eksik/nakil dağılımı/kalan satın alma), 14 kazanç hesabı (miktar x birim değer, birim değerin kaynağı).
   Excel 12 sütun, metin sarmalı; son sayfa "Hesap Kuralları". Sayfa (TR_CIZ) kısa gerekçeyi kullanmaya devam eder.
+## 30.11.2026 - ATIL doğrulama + transfer kazancı ayrımı
+- Kullanıcının "Atıl Stok - Tüm İller" Excel'i Python ile yeniden hesaplandı: 1522 ATIL / 105 3 AY / 145 6 AY kalem, atıl
+  32.121.313,90 TL, 3 ay 2.104.639,72, 6 ay 2.131.329,66; kalem kümesi, durumlar ve miktarlar birebir aynı. 856 kalemde riskli
+  giriş 31.12.2023 = MB51 2-5 yıl penceresindeki son giriş (çoğu aynı gün; muhtemelen SAP açılış/stok girişi).
+- Eski Excel "Riskli miktar" ATIL satırında atıl + 18-24 ay kısmını birlikte gösteriyordu (263 kalem). Atıl Excel 16 sütun:
+  Atıl miktar, Atıl değer, Atıla yaklaşan miktar, Riskli değer toplam, ... , "Ne yapılmalı" (ATIL_ISLEM_HESAPLA ile aynı).
+  Eski "Transfer önerisi" (ATIL_HESAPLA basit önerisi, transfer listesiyle çelişebiliyordu) kaldırıldı.
+- ATIL STOK sayfasında TRANSFER LİSTESİ düğmesi kaldırıldı (sekme 3'e indi; ATIL_GOR_3 silinir).
+- Transfer kazancı ayrıldı: atıl stoktan (x(7)*x(15)/x(5)) / fazla stoktan. Sayfa KPI 2-3 ve Excel başlığı; Hesap Kuralları 11.
+  Aynı veriyle: toplam 7,93 M TL = atıl ~2,20 M (kendi deposu 0,99 M dahil) + fazla ~5,73 M.
+- Not: ATIL sayfası "Transfer et" değeri GÖNDEREN birim değeriyle (atıl stok değeri), transfer listesi ALAN il birim değeriyle
+  (satın alınmayan tutar) hesaplanır; rakamlar bu yüzden farklı.
