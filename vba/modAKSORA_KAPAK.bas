@@ -714,8 +714,9 @@ Private Sub AKSORA_GIRIS_AC()
     On Error Resume Next
     Set ws = AKSORA_SAYFA("ÝHTÝYAÇ_BUL")
     On Error GoTo Hata
+    ' Ihtiyac bul yalniz Sebeke biriminde: Malzeme birimine giriste gizlenir.
     If Not ws Is Nothing Then
-        If AKSORA_IHTIYAC_SAYFA(ws) Then ws.Visible = xlSheetVisible
+        If AKSORA_IHTIYAC_SAYFA(ws) Then ws.Visible = xlSheetVeryHidden
     End If
     Set ws = Nothing
     On Error Resume Next

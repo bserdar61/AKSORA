@@ -1047,3 +1047,11 @@ AKSORA\KAYITLAR           AKSORA_SAP_TESHIS.txt, AKSORA_BIRIM/TASARIM_ONCESI_* y
   3 ay = 105 "3 AY KALDI" + ATIL satırlarının 21-24 ay kısmı). Liste sütunları artık Atıl miktar / Atıl değer / 3 ay kaldı değer /
   6 ay kaldı değer (yuvarlanmadan; toplam = kart, kuruşu kuruşuna), Durum, "En yeni riskli giriş • gün sayacı". Eski
   "Riskli miktar/değer" ve "Transfer önerisi" sütunları kaldırıldı. Excel aynı yapı.
+- 30.11 ATIL DURUM BAZLI (kullanıcı: Durum filtresi + sütun toplamı kartla aynı olmalı): malzeme en yaşlı basamağında (x(10))
+  bir kez sayılır, değer = x(19)(x(10)). Kartlar, KATEGORİ ÖZETİ, İL/DEPO KARNESİ, Yönetim Merkezi atıl tablosu (BIRIM
+  ADM_ATIL_CIZ), ATIL_OZET_METNI, liste, Excel hep aynı. Daha genç kalan kısım (ATIL malzemenin 18-24 aylık kısmı vb.) kartlara
+  girmez: listede son sütunda metin (ATIL_GENC_METIN), Excel'de ayrı değer + metin sütunu (ATIL_GENC_DEGER). NE YAPILMALI
+  "ÖNCE KULLAN" yalnız 3 AY / 6 AY durumundaki malzemenin o kısmı; AN_ISLEM_EKLE değeri yuvarlanmaz (toplam = kart).
+  Aynı veriyle: ATIL 1522 / 32.121.313,90; 3 AY 105 / 1.412.462,75; 6 AY 145 / 1.351.313,86.
+- İHTİYAÇ BUL Malzeme biriminden kaldırıldı (yalnız Şebeke): ANA PANEL goIhtiyac silinir (alt sıra 11 düğme), Malzeme girişinde
+  İHTİYAÇ_BUL VeryHidden.

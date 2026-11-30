@@ -9636,9 +9636,8 @@ Private Function ADM_ATIL_CIZ(ByVal ws As Worksheet, ByVal r As Long, ByVal secI
             kapsam(p) = kapsam(p) + x(8)
             If x(10) >= 1 Then
                 ' v: 0/1 atil kalem/deger, 2/3 3 ay, 4/5 6 ay, 6 transfer onerisi, 7 yuksek oncelik, 8 stogu dusen
-                For t2 = 1 To 3
-                    If x(20)(t2) > 0.0000001 Then j = (3 - t2) * 2: v(p, j) = v(p, j) + 1: v(p, j + 1) = v(p, j + 1) + x(19)(t2)
-                Next t2
+                ' Durum bazli (ATIL STOK kartlariyla ayni): malzeme en yasli basamaginda bir kez.
+                t2 = CLng(x(10)): j = (3 - t2) * 2: v(p, j) = v(p, j) + 1: v(p, j + 1) = v(p, j + 1) + x(19)(t2)
                 If x(16) Then v(p, 8) = v(p, 8) + 1
             End If
         End If

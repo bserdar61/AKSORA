@@ -1425,9 +1425,9 @@ Private Function ATIL_OZET_METNI() As String
     Set c = ATIL_HESAPLA(bilgi)
     For Each x In c
         If x(10) >= 1 Then
-            For j = 1 To 3
-                If x(20)(j) > 0.0000001 Then t(j) = t(j) + x(19)(j): a(j) = a(j) + 1
-            Next j
+            ' Durum bazli (sayfa kartlariyla ayni): malzeme en yasli basamaginda bir kez sayilir.
+            j = CLng(x(10))
+            t(j) = t(j) + x(19)(j): a(j) = a(j) + 1
             If Len(x(13)) > 0 Then n = n + 1
         End If
     Next x
@@ -1841,20 +1841,18 @@ Private Sub ATIL_CIZ(ByVal ws As Worksheet, ByVal ilSec As String)
                 Next dk
             End If
             If x(10) >= 1 Then
-                ' Bir malzemenin stogu birden fazla basamakta olabilir (ornek: bir kismi ATIL, bir kismi 3 AY):
-                ' her basamak kendi miktar ve degeriyle sayilir.
-                For t2 = 1 To 3
-                    If x(20)(t2) > 0.0000001 Then kpiT(t2) = kpiT(t2) + x(19)(t2): kpiA(t2) = kpiA(t2) + 1
-                Next t2
+                ' DURUM BAZLI: malzeme en yasli basamaginda (Durum sutunu) bir kez sayilir; deger o basamagin degeridir.
+                ' Kart = Durum filtresi + ilgili deger sutunu. Daha genc kalan kisim (ornek: ATIL malzemenin 21-24 aylik kismi)
+                ' kartlara girmez, listede bilgi olarak yazilir.
+                t2 = CLng(x(10))
+                kpiT(t2) = kpiT(t2) + x(19)(t2): kpiA(t2) = kpiA(t2) + 1
                 If Len(x(13)) > 0 Then oneriA = oneriA + 1: oneriT = oneriT + x(22)
                 If x(18) = "YÜKSEK" Then yuksek = yuksek + 1
                 liste.Add x
                 ' kategori: Array(atil kalem, atil deger, 3ay kalem, 3ay deger, 6ay kalem, 6ay deger, stogu dusen, riskli kalem)
                 If Not katD.Exists(x(5)) Then katD.Add x(5), Array(0#, 0#, 0#, 0#, 0#, 0#, 0#, 0#)
                 o = katD(x(5))
-                For t2 = 1 To 3
-                    If x(20)(t2) > 0.0000001 Then j = (3 - t2) * 2: o(j) = o(j) + 1: o(j + 1) = o(j + 1) + x(19)(t2)
-                Next t2
+                t2 = CLng(x(10)): j = (3 - t2) * 2: o(j) = o(j) + 1: o(j + 1) = o(j + 1) + x(19)(t2)
                 If x(16) Then o(6) = o(6) + 1
                 o(7) = o(7) + 1
                 katD(x(5)) = o
@@ -1862,9 +1860,7 @@ Private Sub ATIL_CIZ(ByVal ws As Worksheet, ByVal ilSec As String)
                 If ilSec = "TUM" Then
                     If Not karne.Exists(kod) Then karne.Add kod, Array(Y_IL_ADI(kod), 0#, 0#, 0#, 0#, 0#, 0#, 0#, 0#)
                     o = karne(kod)
-                    For t2 = 1 To 3
-                        If x(20)(t2) > 0.0000001 Then j = (3 - t2) * 2: o(1 + j) = o(1 + j) + 1: o(2 + j) = o(2 + j) + x(19)(t2)
-                    Next t2
+                    t2 = CLng(x(10)): j = (3 - t2) * 2: o(1 + j) = o(1 + j) + 1: o(2 + j) = o(2 + j) + x(19)(t2)
                     If x(16) Then o(7) = o(7) + 1
                     o(8) = o(8) + 1
                     karne(kod) = o
@@ -1874,9 +1870,7 @@ Private Sub ATIL_CIZ(ByVal ws As Worksheet, ByVal ilSec As String)
                     For Each dk In dp.keys
                         o = karne(x(1) & "|" & dk)
                         If x(6) > 0 Then pay = dp(dk)(1) / x(6) Else pay = 0
-                        For t2 = 1 To 3
-                            If x(20)(t2) > 0.0000001 Then j = (3 - t2) * 2: o(1 + j) = o(1 + j) + 1: o(2 + j) = o(2 + j) + x(19)(t2) * pay
-                        Next t2
+                        t2 = CLng(x(10)): j = (3 - t2) * 2: o(1 + j) = o(1 + j) + 1: o(2 + j) = o(2 + j) + x(19)(t2) * pay
                         If x(16) Then o(7) = o(7) + 1
                         o(8) = o(8) + 1
                         karne(x(1) & "|" & dk) = o
@@ -1974,7 +1968,7 @@ Private Sub ATIL_CIZ(ByVal ws As Worksheet, ByVal ilSec As String)
 
     '--- kategori ozeti
     r = 12
-    Y_BOLUM ws, r, "KATEGORÝ ÖZETÝ", "Atýl ve atýla yaklaþan malzemelerin kategorilere daðýlýmý.", 12
+    Y_BOLUM ws, r, "KATEGORÝ ÖZETÝ", "Malzeme Durum'una göre (en yaþlý kýsmý) bir kez sayýlýr; TOPLAM satýrý üstteki kartlarla aynýdýr.", 12
     ws.Rows(r).RowHeight = 30
     r = r + 1
     Y_BASLIK_SATIRI ws.Range(ws.Cells(r, 1), ws.Cells(r, 12)), Array("Kategori", "Kalem", "ATIL kalem", "ATIL deðeri", "3 AY kalem", _
@@ -1988,10 +1982,10 @@ Private Sub ATIL_CIZ(ByVal ws As Worksheet, ByVal ilSec As String)
         ws.Cells(r, 1).Value2 = kats(i)
         If katD.Exists(kats(i)) Then o = katD(kats(i)) Else o = Array(0#, 0#, 0#, 0#, 0#, 0#, 0#, 0#)
         ws.Cells(r, 2).Value2 = o(7)
-        ws.Cells(r, 3).Value2 = o(0): ws.Cells(r, 4).Value2 = Round(o(1), 2)
-        ws.Cells(r, 5).Value2 = o(2): ws.Cells(r, 6).Value2 = Round(o(3), 2)
-        ws.Cells(r, 7).Value2 = o(4): ws.Cells(r, 8).Value2 = Round(o(5), 2)
-        ws.Cells(r, 9).Value2 = Round(o(1) + o(3) + o(5), 2)
+        ws.Cells(r, 3).Value2 = o(0): ws.Cells(r, 4).Value2 = o(1)
+        ws.Cells(r, 5).Value2 = o(2): ws.Cells(r, 6).Value2 = o(3)
+        ws.Cells(r, 7).Value2 = o(4): ws.Cells(r, 8).Value2 = o(5)
+        ws.Cells(r, 9).Value2 = o(1) + o(3) + o(5)
         If enCok > 0 Then ws.Cells(r, 10).Value2 = (o(1) + o(3) + o(5)) / enCok Else ws.Cells(r, 10).Value2 = 0
         ws.Cells(r, 11).Value2 = o(6)
         If o(7) = 0 Then
@@ -2070,10 +2064,10 @@ Private Sub ATIL_CIZ(ByVal ws As Worksheet, ByVal ilSec As String)
                 ws.Cells(r, 2).Value2 = Left$(CStr(k), InStr(CStr(k), "|") - 1)
                 ws.Cells(r, 12).Value2 = o(0)
             End If
-            ws.Cells(r, 3).Value2 = o(1): ws.Cells(r, 4).Value2 = Round(o(2), 2)
-            ws.Cells(r, 5).Value2 = o(3): ws.Cells(r, 6).Value2 = Round(o(4), 2)
-            ws.Cells(r, 7).Value2 = o(5): ws.Cells(r, 8).Value2 = Round(o(6), 2)
-            ws.Cells(r, 9).Value2 = Round(o(2) + o(4) + o(6), 2)
+            ws.Cells(r, 3).Value2 = o(1): ws.Cells(r, 4).Value2 = o(2)
+            ws.Cells(r, 5).Value2 = o(3): ws.Cells(r, 6).Value2 = o(4)
+            ws.Cells(r, 7).Value2 = o(5): ws.Cells(r, 8).Value2 = o(6)
+            ws.Cells(r, 9).Value2 = o(2) + o(4) + o(6)
             ws.Cells(r, 10).Value2 = t
             ws.Cells(r, 11).Value2 = o(7)
         Next i
@@ -2189,12 +2183,12 @@ ayrinti:
     Else
         ' tum riskli malzemeler
         r = 12
-        Y_BOLUM ws, r, "ATIL VE ATILA YAKLAÞAN MALZEMELER (" & n & ")", "Bir malzemenin stoðu yaþlara bölünür: Atýl (24 ay+), 3 ay kaldý (21-24), 6 ay kaldý (18-21). " & _
-            "Sütun toplamlarý üstteki kartlarla aynýdýr (Durum sütunu en yaþlý kýsmý gösterir).", 12
+        Y_BOLUM ws, r, "ATIL VE ATILA YAKLAÞAN MALZEMELER (" & n & ")", "Durum = stoðun en yaþlý kýsmý. Deðer sütunlarý yalnýz o kýsmý gösterir: sütun toplamý ve " & _
+            "Durum filtresi üstteki kartla aynýdýr. Daha genç kalan kýsým son sütunda bilgi olarak yazar.", 12
         ws.Rows(r).RowHeight = 30
         r = r + 1
         Y_BASLIK_SATIRI ws.Range(ws.Cells(r, 1), ws.Cells(r, 12)), Array("Ýl", "Sistem", "Malzeme", "Taným", "Kategori", _
-            "Stok", "Atýl miktar", "Atýl deðer", "3 ay kaldý deðer", "6 ay kaldý deðer", "Durum", "En yeni riskli giriþ  •  gün sayacý")
+            "Stok", "Durum miktarý", "Atýl deðer", "3 ay kaldý deðer", "6 ay kaldý deðer", "Durum", "Riskli giriþ  •  gün sayacý  •  genç kalan kýsým")
         ws.Rows(r).RowHeight = 30
         a1 = r
         If n = 0 Then
@@ -2235,15 +2229,29 @@ Private Sub ATIL_SATIR(ByRef tablo() As Variant, ByVal r As Long, ByVal x As Var
     tablo(r, 4) = x(4)
     tablo(r, 5) = x(5)
     tablo(r, 6) = x(6)
-    ' Kartlarla ayni ayrim: x(20) miktar, x(19) deger (1: 6 ay kaldi, 2: 3 ay kaldi, 3: atil). Sifir olan hucre bos.
-    If IsArray(x(20)) Then
-        If x(20)(3) > 0.0000001 Then tablo(r, 7) = Round(x(20)(3), 3): tablo(r, 8) = CDbl(x(19)(3))
-        If x(20)(2) > 0.0000001 Then tablo(r, 9) = CDbl(x(19)(2))
-        If x(20)(1) > 0.0000001 Then tablo(r, 10) = CDbl(x(19)(1))
-    End If
-    tablo(r, 11) = ATIL_DURUM_ADI(CLng(x(10)))
-    tablo(r, 12) = CStr(x(9)) & IIf(Len(CStr(x(11))) > 0, "  •  " & CStr(x(11)), "")
+    ' Kartlarla ayni (durum bazli): yalniz Durum basamaginin miktari ve degeri; x(20) miktar, x(19) deger (1: 6 ay, 2: 3 ay, 3: atil).
+    Dim s As Long
+    s = CLng(x(10))
+    tablo(r, 7) = Round(x(20)(s), 3)
+    tablo(r, 11 - s) = CDbl(x(19)(s))
+    tablo(r, 11) = ATIL_DURUM_ADI(s)
+    tablo(r, 12) = CStr(x(9)) & IIf(Len(CStr(x(11))) > 0, "  •  " & CStr(x(11)), "") & ATIL_GENC_METIN(x)
 End Sub
+
+' Durum basamagindan daha genc riskli kisim (ornek: ATIL malzemenin 18-24 aylik kismi): kartlara girmez, bilgi.
+Private Function ATIL_GENC_METIN(ByVal x As Variant) As String
+    Dim s As Long, t As String
+    s = CLng(x(10))
+    If s >= 3 Then If x(20)(2) > 0.0000001 Then t = t & ", 3 ay kalan " & ADM_ADET(Round(x(20)(2), 3)) & " " & x(7) & " (" & ADM_TL(x(19)(2)) & ")"
+    If s >= 2 Then If x(20)(1) > 0.0000001 Then t = t & ", 6 ay kalan " & ADM_ADET(Round(x(20)(1), 3)) & " " & x(7) & " (" & ADM_TL(x(19)(1)) & ")"
+    If Len(t) > 0 Then ATIL_GENC_METIN = "  •  ayrýca" & Mid$(t, 2)
+End Function
+
+' Durum basamagindan genc riskli kismin degeri.
+Private Function ATIL_GENC_DEGER(ByVal x As Variant) As Double
+    If x(10) >= 3 Then ATIL_GENC_DEGER = x(19)(2)
+    If x(10) >= 2 Then ATIL_GENC_DEGER = ATIL_GENC_DEGER + x(19)(1)
+End Function
 
 ' Malzeme kodu ve tarih metin olarak yazilir (bastaki sifirlar / tarih donusumu olmaz).
 Private Sub ATIL_TABLO_YAZ(ByVal ws As Worksheet, ByVal a1 As Long, ByRef tablo() As Variant)
@@ -4824,7 +4832,10 @@ Private Function ATIL_ISLEM_HESAPLA(ByVal c As Collection, ByVal ilSec As String
                 End If
             End If
             If IsArray(x(20)) Then
-                If x(20)(1) + x(20)(2) > 0.0005 Then AN_ISLEM_EKLE isler, x, 6, "ÖNCE KULLAN", x(20)(1) + x(20)(2), bd, "Atýla " & CStr(x(11))
+                ' Durum bazli (kartlarla ayni): 3 AY / 6 AY durumundaki malzemenin o kismi.
+                If x(10) = 1 Or x(10) = 2 Then
+                    If x(20)(x(10)) > 0.0000001 Then AN_ISLEM_EKLE isler, x, 6, "ÖNCE KULLAN", x(20)(x(10)), bd, "Atýla " & CStr(x(11))
+                End If
             End If
         End If
     Next x
@@ -4920,7 +4931,7 @@ End Sub
 Private Sub AN_ISLEM_EKLE(ByVal sat As Collection, ByVal x As Variant, ByVal sira As Long, ByVal eylem As String, ByVal q As Double, _
     ByVal bd As Double, ByVal ayrinti As String)
     If q <= 0.0005 Then Exit Sub
-    sat.Add Array(sira, Y_IL_ADI(CStr(x(0))), CStr(x(1)), CStr(x(3)), CStr(x(4)), ATIL_DEPO_METIN(x(15)), Round(q, 3), Round(q * bd, 2), _
+    sat.Add Array(sira, Y_IL_ADI(CStr(x(0))), CStr(x(1)), CStr(x(3)), CStr(x(4)), ATIL_DEPO_METIN(x(15)), Round(q, 3), q * bd, _
         CStr(x(7)), eylem, ATIL_DURUM_ADI(CLng(x(10))), CStr(x(9)), ayrinti, CStr(x(0)))
 End Sub
 
@@ -6273,14 +6284,14 @@ Public Sub AKSORA_ATIL_EXCEL()
             x = satir(idx(i))
             If il = "TUM" Or CStr(x(0)) = il Then
                 m = m + 1: top = top + Round(x(22), 2)
-                If IsArray(x(19)) Then topAt = topAt + Round(x(19)(3), 2)
+                If IsArray(x(19)) Then topAt = topAt + x(19)(3)
             End If
         Next i
         If m > 0 Then
             sayfa = sayfa + 1
             If sayfa > wb.Worksheets.Count Then wb.Worksheets.Add After:=wb.Worksheets(wb.Worksheets.Count)
             Set ws = wb.Worksheets(sayfa)
-            ReDim veri(1 To m, 1 To 16)
+            ReDim veri(1 To m, 1 To 17)
             j = 0
             For i = 1 To n
                 x = satir(idx(i))
@@ -6288,31 +6299,33 @@ Public Sub AKSORA_ATIL_EXCEL()
                     j = j + 1
                     veri(j, 1) = Y_IL_ADI(CStr(x(0))): veri(j, 2) = x(1): veri(j, 3) = CStr(x(3)): veri(j, 4) = x(4)
                     veri(j, 5) = x(5): veri(j, 6) = ATIL_DEPO_METIN(x(15)): veri(j, 7) = x(6): veri(j, 8) = x(7)
-                    ' Stok yaslara bolunur (sayfadaki kartlarla ayni): ATIL (24 ay+), 3 ay kaldi (21-24), 6 ay kaldi (18-21). Sifir hucre bos.
-                    If IsArray(x(20)) Then
-                        If x(20)(3) > 0.0000001 Then veri(j, 9) = Round(x(20)(3), 3): veri(j, 10) = CDbl(x(19)(3))
-                        If x(20)(2) > 0.0000001 Then veri(j, 11) = CDbl(x(19)(2))
-                        If x(20)(1) > 0.0000001 Then veri(j, 12) = CDbl(x(19)(1))
-                    End If
-                    veri(j, 13) = CStr(x(9)): veri(j, 14) = x(11)
+                    ' Durum bazli (sayfa kartlariyla ayni): yalniz Durum basamaginin miktari ve degeri; genc kalan kisim ayri sutunda.
+                    veri(j, 9) = Round(x(20)(CLng(x(10))), 3)
+                    veri(j, 13 - CLng(x(10))) = CDbl(x(19)(CLng(x(10))))
+                    If ATIL_GENC_DEGER(x) > 0.0000001 Then veri(j, 13) = ATIL_GENC_DEGER(x)
+                    veri(j, 14) = CStr(x(9)) & IIf(Len(CStr(x(11))) > 0, "  •  " & CStr(x(11)), "")
                     veri(j, 15) = ATIL_DURUM_ADI(CLng(x(10)))
                     ik = CStr(x(0)) & "|" & CStr(x(1)) & "|" & CStr(x(3))
                     If isD.Exists(ik) Then veri(j, 16) = isD(ik) Else veri(j, 16) = vbNullString
+                    veri(j, 17) = Mid$(ATIL_GENC_METIN(x), 6)
                 End If
             Next i
             AKSORA_EXCEL_SAYFA ws, Array("Ýl", "Sistem", "Malzeme", "Taným", "Kategori", "Depolar (adet)", "Stok", "Birim", _
-                "Atýl miktar (24 aydan eski)", "Atýl deðer (TL)", "3 ay kaldý deðer (TL)", "6 ay kaldý deðer (TL)", _
-                "En yeni atýl / riskli giriþ", "Gün sayacý", "Durum", "Ne yapýlmalý (ATIL STOK sayfasýyla ayný)"), veri, m, _
-                Array(11, 7, 12, 38, 10, 28, 10, 6, 12, 16, 13, 16, 12, 16, 12, 70), _
-                Array("@", "@", "0", "@", "@", "@", "General", "@", "General", "#,##0.00 ""TL""", "#,##0.00 ""TL""", "#,##0.00 ""TL""", "@", "@", "@", "@"), _
-                Array(xlCenter, xlCenter, xlCenter, xlLeft, xlCenter, xlLeft, xlRight, xlCenter, xlRight, xlRight, xlRight, xlRight, xlCenter, _
-                    xlCenter, xlCenter, xlLeft), _
+                "Durum miktarý", "Atýl deðer (TL)", "3 ay kaldý deðer (TL)", "6 ay kaldý deðer (TL)", _
+                "Genç kalan kýsým deðeri (TL, kartlara girmez)", "Riskli giriþ  •  gün sayacý", "Durum", "Ne yapýlmalý (ATIL STOK sayfasýyla ayný)", _
+                "Genç kalan kýsým"), veri, m, _
+                Array(11, 7, 12, 36, 10, 26, 10, 6, 11, 16, 15, 15, 15, 26, 12, 64, 34), _
+                Array("@", "@", "0", "@", "@", "@", "General", "@", "General", "#,##0.00 ""TL""", "#,##0.00 ""TL""", "#,##0.00 ""TL""", _
+                    "#,##0.00 ""TL""", "@", "@", "@", "@"), _
+                Array(xlCenter, xlCenter, xlCenter, xlLeft, xlCenter, xlLeft, xlRight, xlCenter, xlRight, xlRight, xlRight, xlRight, xlRight, _
+                    xlLeft, xlCenter, xlLeft, xlLeft), _
                 "ATIL STOK  |  " & IIf(il = "TUM", "Tüm iller", Y_IL_ADI(CStr(il))) & "  |  " & m & " kalem  |  atýl deðer " & _
-                    AKSORA_SAYI_METNI(Round(topAt, 2), "#,##0.00") & " TL  •  riskli deðer toplam " & AKSORA_SAYI_METNI(Round(top, 2), "#,##0.00") & " TL", _
-                "Stok yaþlara bölünür: atýl 24 ay+, 3 ay kaldý 21-24, 6 ay kaldý 18-21 (sütun toplamlarý ATIL STOK kartlarýyla ayný)  •  D, K ve yüklenici depolarý", _
+                    AKSORA_SAYI_METNI(Round(topAt, 2), "#,##0.00") & " TL", _
+                "Durum = stoðun en yaþlý kýsmý (atýl 24 ay+, 3 ay kaldý 21-24, 6 ay kaldý 18-21); deðer sütunlarý yalnýz o kýsým: toplamlar ATIL STOK kartlarýyla ayný  •  D, K ve yüklenici depolarý", _
                 IIf(il = "TUM", "Tüm Ýller", Y_IL_ADI(CStr(il)) & IIf(CStr(il) = kendi, " (kendi)", "")), Empty
             AKSORA_V13_MIKTAR_BICIMI ws.Range(ws.Cells(5, 7), ws.Cells(m + 4, 7))
             AKSORA_V13_MIKTAR_BICIMI ws.Range(ws.Cells(5, 9), ws.Cells(m + 4, 9))
+            ws.Range(ws.Cells(5, 13), ws.Cells(m + 4, 13)).Font.Color = RGB(100, 116, 139)
             For k = 1 To m
                 Select Case CStr(veri(k, 15))
                     Case "ATIL": ws.Cells(k + 4, 15).Interior.Color = RGB(220, 38, 38): ws.Cells(k + 4, 15).Font.Color = vbWhite
