@@ -1133,6 +1133,27 @@ Private Sub IH_DONUS_YAZ(ByVal ad As String)
     ThisWorkbook.names.Add Name:="_AKSORA_IH_DONUS", RefersTo:="=""" & ad & """", Visible:=False
 End Sub
 
+' Sebeke birimine giriste ihtiyac bul sekmesi (yoksa kurulur) sebeke sekmelerine eklenir, geri dugmesi S_ANA PANEL'e baglanir.
+Public Sub AKSORA_SEBEKE_IH_SEKME(ByVal sonra As Worksheet)
+    Dim ws As Worksheet, s As Shape, il As String
+    On Error Resume Next
+    IH_DONUS_YAZ "S_ANA PANEL"
+    Set ws = ADM_WS(IH_SAYFA)
+    If ws Is Nothing Then
+        Set ws = AN_SAYFA_KUR(IH_SAYFA, IH_ETIKET, TR_SAYFA)
+        If ws Is Nothing Then Exit Sub
+        il = IH_CANLI(): If Len(il) = 0 Then il = "ARTVIN"
+        IH_CIZ ws, il, IH_GIRIS_OKU(ws), False
+    End If
+    ws.Unprotect ""
+    Set s = Y_SEKIL(ws, "btnAnaPanelDon")
+    If Not s Is Nothing Then s.AlternativeText = vbNullString: s.OnAction = BIRIM_MAKRO("AKSORA_IHTIYAC_DON")
+    ws.Protect Password:="", DrawingObjects:=True, Contents:=True, UserInterfaceOnly:=True, AllowFiltering:=True
+    ws.Visible = xlSheetVisible
+    If Not sonra Is Nothing Then ws.Move After:=sonra
+    Err.Clear
+End Sub
+
 Public Sub AKSORA_SEBEKE_IHTIYAC()
     IH_DONUS_YAZ "S_ANA PANEL"
     IH_CALISTIR vbNullString, False, False
@@ -1148,8 +1169,9 @@ Public Sub AKSORA_IHTIYAC_DON()
     application.ScreenUpdating = False: application.EnableEvents = False
     ws.Visible = xlSheetVisible
     ws.Select Replace:=True
+    ' Sebeke biriminde ihtiyac bul sekmesi gorunur kalir; baska birime donuste gizlenir.
     Set ih = ADM_WS(IH_SAYFA)
-    If Not ih Is Nothing Then ih.Visible = xlSheetVeryHidden
+    If Not ih Is Nothing And Left$(ad, 2) <> "S_" Then ih.Visible = xlSheetVeryHidden
     application.EnableEvents = ev
     AKSORA_YATIRIM_GORUNUM ws
     application.ScreenUpdating = True

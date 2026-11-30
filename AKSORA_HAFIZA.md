@@ -1005,3 +1005,10 @@ AKSORA\KAYITLAR           AKSORA_SAP_TESHIS.txt, AKSORA_BIRIM/TASARIM_ONCESI_* y
   Y_TOPLU_DURUM, I_DEM_EKSIK; mYCalisiyor/mYToplu/mYSira. AKSORA_ILCE_DEMONTAJ_AKTAR BIRIM'den ANALIZ'e taşındı (boyut).
 - YENİ TEMEL ALINIRKEN: kullanıcının dosyasında modAKSORA_SEBEKE olacak; yoksa add_module tekrar uygulanır.
 - Şebeke birimine ayrı birim şifresi tanımlanmadı (birim şifreleri açılırsa yalnız yönetici şifresiyle açılır; kullanıcı belirler).
+- 30.11 düzeltme (kullanıcı testi: Artvin 31,6 sn, bütün iller 7 dk 17 sn): Trabzon 307 sn = "OLE eylemini bekliyor" kutusunun
+  kullanıcı onayını beklemesi (MB52 dosyası 1,4 sn'de okunmuştu). S_GUNCELLE artık AKSORA_SAP_OLE_SESSIZ True/False.
+  IQ09 malzeme listesiyle çalıştı (il başına 7-10 sn; EPP /PANEL'de Parti yok, sorun değil).
+- Şebeke arama: D depoları üstte ve mavi (Yatırım ile aynı: AKSORA_MUSTERI_YEREL_ARA gec döngüsü, AKSORA_MUSTERI_BANT S_MALZEME_ARA).
+- İhtiyaç Bul sekmesi Şebeke'de kalıcı: S_GIRIS sonunda AKSORA_SEBEKE_IH_SEKME (yoksa kurar, S_MALZEME_ARA'dan sonra, geri düğmesi
+  AKSORA_IHTIYAC_DON); AKSORA_IHTIYAC_DON S_ hedefinde İHTİYAÇ_BUL'u gizlemez.
+- Kullanıcı dosyasında Excel'in açtığı Sayfa101-111 belge modülleri raw'a alındı (derle her modülün kaynağını ister).

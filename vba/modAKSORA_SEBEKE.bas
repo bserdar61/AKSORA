@@ -232,6 +232,9 @@ Private Sub S_GIRIS(ByVal kod As String)
             If k.Visible = xlSheetVisible Then k.Visible = xlSheetVeryHidden
         End If
     Next k
+    ' Ihtiyac bul sekmesi sebeke sekmelerinde kalir (il degistirince kaybolmaz).
+    AKSORA_SEBEKE_IH_SEKME AKSORA_SAYFA("S_MALZEME_ARA")
+    panel.Select Replace:=True
     AKSORA_YATIRIM_GORUNUM panel
 Cikis:
     On Error Resume Next
@@ -501,6 +504,7 @@ Private Function S_GUNCELLE(ByVal il As String, ByVal kapsam As String, ByVal se
     On Error GoTo Hata
     Y_CANLI_BASLAT "S_ANA PANEL", Y_IL_ADI(il) & "  •  SAP baðlantýsý hazýrlanýyor..."
     AKSORA_V11_MESGUL = True
+    AKSORA_SAP_OLE_SESSIZ True
     For Each sis In Array("CDP", "EPP")
         If InStr(kapsam, Left$(CStr(sis), 1)) > 0 Then
             tesis = AKSORA_IL_TESIS(il, CStr(sis))
@@ -567,6 +571,7 @@ Private Function S_GUNCELLE(ByVal il As String, ByVal kapsam As String, ByVal se
         "Süre: " & AKSORA_SAYI_METNI(sure, "0.00") & " sn", IIf(Len(seriNot) > 0, vbExclamation, vbInformation), "AKSORA | Þebeke Birimi"
 Cikis:
     On Error Resume Next
+    AKSORA_SAP_OLE_SESSIZ False
     AKSORA_V11_MESGUL = mesgulOnce
     application.Calculation = hesap: application.EnableEvents = ev: application.ScreenUpdating = sc
     application.StatusBar = False

@@ -1023,10 +1023,10 @@ Public Sub AKSORA_MUSTERI_YEREL_ARA()
     If n > 0 Then
         ReDim sonuc(1 To n, 1 To 14)
         ' Yatirim aramasinda D depolari her zaman ustte (malzeme stok birimi mantigi).
-        For gec = 1 To IIf(yat, 2, 1)
+        For gec = 1 To IIf(yat Or seb, 2, 1)
             For r = 1 To n
                 dahil = True
-                If yat Then dahil = ((UCase$(Left$(CStr(buffer(2, r)), 1)) = "D") = (gec = 1))
+                If yat Or seb Then dahil = ((UCase$(Left$(CStr(buffer(2, r)), 1)) = "D") = (gec = 1))
                 If dahil Then
                     k = k + 1
                     For c = 1 To 14: sonuc(k, c) = buffer(c, r): Next c
@@ -1047,7 +1047,7 @@ Public Sub AKSORA_MUSTERI_YEREL_ARA()
     ' Secili il dugmesi korunur: sonuc o ile gore listelenir.
     AKSORA_MUSTERI_ARAMA_FILTRE CStr(ws.Range("BX21").Value2)
     If ac Then AKSORA_BEKLE_KAPAT: ac = False
-    If n = 0 Then MsgBox IIf(ilc, "Ýlçe", IIf(yat, "Yatýrým", "Müþteri")) & " stoklarýnda eþleþen kayýt bulunamadý.", vbInformation, "AKSORA"
+    If n = 0 Then MsgBox IIf(seb, "Þebeke", IIf(ilc, "Ýlçe", IIf(yat, "Yatýrým", "Müþteri"))) & " stoklarýnda eþleþen kayýt bulunamadý.", vbInformation, "AKSORA"
 Cikis:
     On Error Resume Next
     If ac Then AKSORA_BEKLE_KAPAT
@@ -1596,7 +1596,7 @@ Public Sub AKSORA_MUSTERI_BANT(ByVal ws As Worksheet)
         Next r
     End If
     ' Yatirim aramasi malzeme stok aramasi gibi: D depolari mavi, digerleri beyaz (bant yok).
-    If ws.Name = "Y_MALZEME_ARA" Then
+    If ws.Name = "Y_MALZEME_ARA" Or ws.Name = "S_MALZEME_ARA" Then
         eski = ws.Range(ws.Cells(ilk, 2), ws.Cells(son, 2)).Value2
         If IsArray(eski) Then
             For r = 1 To son - ilk + 1
