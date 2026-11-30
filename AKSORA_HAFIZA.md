@@ -1012,3 +1012,22 @@ AKSORA\KAYITLAR           AKSORA_SAP_TESHIS.txt, AKSORA_BIRIM/TASARIM_ONCESI_* y
 - İhtiyaç Bul sekmesi Şebeke'de kalıcı: S_GIRIS sonunda AKSORA_SEBEKE_IH_SEKME (yoksa kurar, S_MALZEME_ARA'dan sonra, geri düğmesi
   AKSORA_IHTIYAC_DON); AKSORA_IHTIYAC_DON S_ hedefinde İHTİYAÇ_BUL'u gizlemez.
 - Kullanıcı dosyasında Excel'in açtığı Sayfa101-111 belge modülleri raw'a alındı (derle her modülün kaynağını ister).
+## 30.11.2026 - TRANSFER LİSTESİ derin inceleme (kullanıcı listesi 328 kalem / 8.608.307,55 TL, Python ile birebir yeniden hesaplandı)
+- Hata 1: SA_ANALIZ belgeleri tek geçişte işliyordu; başka ilin talebi önce gelirse ilin atılını alıyor, ilin KENDİ talebi
+  karşılıksız kalıyordu (ör. Trabzon talep 1220001161 dururken BOBIN/KURMA MOTORU Rize/Giresun/Gümüşhane'ye). Şimdi 1. geçiş:
+  her belge önce kendi ilinin atılını (talepler önce); 2. geçiş başka illerin artan atılı.
+- Hata 2: başka ile atıl gönderen il kendi ihtiyacını korumuyordu. AN_DISARI: verilebilir = D/K stoğu - 3 x aylık sarf - ayrılan
+  (adetli birimde aşağı tam sayı). SA çapraz geçişte ve KS havuzunda uygulanır.
+- Hata 3: KS_FAZLA açık talebi / siparişi olan ilin stoğunu "fazla" sayıyordu (ör. Artvin 7.646 M NA2XSY siparişi varken Rize'ye
+  256 M). Artık acik.Exists(k) ise fazla 0.
+- Hata 4: karışık (atıl + fazla) satırda ATIL_ISLEM_HESAPLA atıl kısmı yok sayıyordu ("fazla stoktan" metin testi). Dönüşe
+  x(15) atıl miktarı eklendi.
+- Etki (aynı veri): 328 → 322 kalem, 8,61 → 7,93 M TL (680 bin TL gerçek olmayan kazanç ayıklandı).
+- Sıralama: kazanç sayısal azalan (AN_SIRALA_AZALAN). Kullanıcının dosyasında 69 yerde sıra bozuktu (sebep bulunamadı; metin
+  anahtar kaldırıldı).
+- Türkçe ek: AN_IL_EK (Artvin'de, Trabzon'da, Rize'nin ...). Eski "'da" her ilde sabitti.
+- AN_TRANSFERLER(saTarih, okuma, ayrinti): ayrinti=True (yalnız Excel) dönüş 11 ayrıntılı ne yapılacak (belge eylemleri: "Talep X/10:
+  talep miktarını A yerine B yap" / iptal), 12 gönderen gerekçesi (D/K + yüklenici stok, atıl miktar + en yeni atıl giriş + gün,
+  6 ay sarf, fazla hesabı, listedeki toplam çıkış ve kalan + yeterlilik), 13 alan gerekçesi (belge ayrıntısı ya da stok/sarf/durum/
+  3 aylık ihtiyaç/eksik/nakil dağılımı/kalan satın alma), 14 kazanç hesabı (miktar x birim değer, birim değerin kaynağı).
+  Excel 12 sütun, metin sarmalı; son sayfa "Hesap Kuralları". Sayfa (TR_CIZ) kısa gerekçeyi kullanmaya devam eder.

@@ -2858,7 +2858,7 @@ Private Function SA_ANALIZ(ByVal kayit As Collection) As Collection
     Dim oIl As String, oMik As Double, il2 As Variant, uy2 As String, s2 As Double, karsi As Double, durum As String, nT As String
     Dim i As Long, tutar As Double, pb As String, y2 As Double, b2 As Double, tur As Variant, ihtiyac As Double, a1 As Double
     Dim al As Double, enIl As String, enMik As Double, sIl As String, sMik As Double, stBirim As String, k As String, o As Variant
-    Dim ilkHavuz As Object, atilTop As Double
+    Dim ilkHavuz As Object, atilTop As Double, kayA As Object, okA As Variant, kullan As Object, kendi As Object, sira As Long, dis As Double
     Set SA_ANALIZ = New Collection
     If kayit.Count = 0 Then Exit Function
     Set tum = ATIL_TUM_STOK()
@@ -2874,10 +2874,36 @@ Private Function SA_ANALIZ(ByVal kayit As Collection) As Collection
             Next x
         End If
     End If
+    Set kayA = ATIL_KAYIT_OKU(okA)
+    Set kullan = CreateObject("Scripting.Dictionary"): kullan.CompareMode = vbTextCompare
+    Set kendi = CreateObject("Scripting.Dictionary")
+    ' 1. gecis: her il once KENDI acik talep / siparisini kendi atil stogundan karsilar (talepler once). Baska ilin belgesine
+    ' ancak kendi belgelerinden artan atil verilir (aksi halde il kendi talebi dururken stogunu baska ile gonderirdi).
+    For Each tur In Array("T", "S")
+        For Each r In kayit
+            If r(0) = tur Then
+                sira = sira + 1
+                uy = Trim$(CStr(r(4))): mal = Y_KOD_NORM(r(8)): sis = ATIL_SISTEM(uy): il = ATIL_TESIS_IL(uy)
+                If tur = "T" Then miktar = SA_SAYI(r(11)) Else miktar = SA_SAYI(r(15))
+                If Len(il) > 0 And Len(mal) > 0 And miktar > 0.0005 Then
+                    k = uy & "|" & mal
+                    If havuz.Exists(k) Then
+                        stBirim = SA_STOK_BIRIM(tum, sis, mal)
+                        If Len(stBirim) = 0 Or UCase$(stBirim) = UCase$(Trim$(CStr(r(12)))) Then
+                            a1 = application.Min(miktar, havuz(k))
+                            If a1 > 0.0005 Then havuz(k) = havuz(k) - a1: kullan(k) = ATIL_DS(kullan, k) + a1: kendi(sira) = a1
+                        End If
+                    End If
+                End If
+            End If
+        Next r
+    Next tur
+    sira = 0
     For Each tur In Array("T", "S")
         For Each r In kayit
             If r(0) = tur Then
                 i = i + 1: If (i And 63) = 0 Then AKSORA_BEKLE_NABIZ
+                sira = sira + 1
                 uy = Trim$(CStr(r(4))): mal = Y_KOD_NORM(r(8)): sis = ATIL_SISTEM(uy): il = ATIL_TESIS_IL(uy)
                 If tur = "T" Then
                     miktar = SA_SAYI(r(11)): tutar = SA_SAYI(r(15)): pb = CStr(r(16))
@@ -2895,22 +2921,27 @@ Private Function SA_ANALIZ(ByVal kayit As Collection) As Collection
                     If Len(stBirim) > 0 And UCase$(stBirim) <> UCase$(Trim$(CStr(r(12)))) Then
                         nT = "Birim farklý (talep " & CStr(r(12)) & ", stok " & stBirim & "): eþleþtirilmedi"
                     Else
-                        ' 1) ayni ilin atil stogu
+                        ' 1) ayni ilin atil stogu (1. geciste ayrildi)
                         ihtiyac = miktar
-                        a1 = application.Min(ihtiyac, atil)
-                        If a1 > 0.0005 Then havuz(k) = atil - a1: ihtiyac = ihtiyac - a1: karsi = a1: kay = il & "=" & AN_SAYI_YAZ(a1)
-                        ' 2) diger illerin atil stogu (en buyukten), paylastirmali
+                        a1 = 0
+                        If kendi.Exists(sira) Then a1 = kendi(sira)
+                        If a1 > 0.0005 Then ihtiyac = ihtiyac - a1: karsi = a1: kay = il & "=" & AN_SAYI_YAZ(a1)
+                        ' 2) diger illerin atil stogu (en buyukten), paylastirmali; gonderen il kendi 3 aylik ihtiyacini korur
                         Do While ihtiyac > 0.0005
                             enIl = vbNullString: enMik = 0
                             For Each il2 In ADM_ILLER()
                                 If CStr(il2) <> il Then
                                     uy2 = AKSORA_IL_TESIS(CStr(il2), sis) & "|" & mal
-                                    If havuz.Exists(uy2) Then If havuz(uy2) > enMik Then enMik = havuz(uy2): enIl = CStr(il2)
+                                    If havuz.Exists(uy2) Then
+                                        dis = application.Min(havuz(uy2), AN_DISARI(tum, kayA, CStr(il2), uy2, kullan, CStr(r(12))))
+                                        If dis > enMik Then enMik = dis: enIl = CStr(il2)
+                                    End If
                                 End If
                             Next il2
                             If enMik <= 0.0005 Then Exit Do
                             al = application.Min(ihtiyac, enMik)
-                            havuz(AKSORA_IL_TESIS(enIl, sis) & "|" & mal) = enMik - al
+                            uy2 = AKSORA_IL_TESIS(enIl, sis) & "|" & mal
+                            havuz(uy2) = havuz(uy2) - al: kullan(uy2) = ATIL_DS(kullan, uy2) + al
                             ihtiyac = ihtiyac - al: oMik = oMik + al: karsi = karsi + al
                             kay = kay & IIf(Len(kay) > 0, ";", "") & enIl & "=" & AN_SAYI_YAZ(al)
                             If Len(oIl) = 0 Then oIl = Y_IL_ADI(enIl) Else If InStr(oIl, Y_IL_ADI(enIl)) = 0 Then oIl = oIl & ", " & Y_IL_ADI(enIl)
@@ -3587,6 +3618,7 @@ Private Function KS_ANALIZ(ByRef okuma As Variant, ByRef saTarih As Date) As Col
     Dim il2 As Variant, uy2 As String, enIl As String, enMik As Double, al As Double, ham As Collection, idx() As Long
     Dim anah() As String, n As Long, i As Long, a As Variant, sBilgi As String, q As Double, ak As String, aySay As Long
     Dim saKayit As Collection, kk As Variant, tKay As String, hk As String, atilIlk As Object, fHavuz As Object, fz As Double
+    Dim kullanK As Object, il3 As String, bb As String
     Set KS_ANALIZ = New Collection
     Set kayit = ATIL_KAYIT_OKU(okuma)
     If kayit.Count = 0 Then Exit Function
@@ -3606,6 +3638,7 @@ Private Function KS_ANALIZ(ByRef okuma As Variant, ByRef saTarih As Date) As Col
         atilIlk(CStr(kk)) = havuz(kk)
     Next kk
     Set fHavuz = CreateObject("Scripting.Dictionary"): fHavuz.CompareMode = vbTextCompare
+    Set kullanK = CreateObject("Scripting.Dictionary"): kullanK.CompareMode = vbTextCompare
     ' Acik talep / siparis (UY|malzeme -> Array(talep, siparis, birim))
     Set acik = CreateObject("Scripting.Dictionary"): acik.CompareMode = vbTextCompare
     Set saKayit = SA_KAYIT_OKU(saTarih, sBilgi)
@@ -3616,10 +3649,19 @@ Private Function KS_ANALIZ(ByRef okuma As Variant, ByRef saTarih As Date) As Col
                 For Each kk In AN_KAYNAKLAR(CStr(x(24)))
                     hk = AKSORA_IL_TESIS(CStr(kk(0)), CStr(x(1))) & "|" & Y_KOD_NORM(x(9))
                     If havuz.Exists(hk) Then havuz(hk) = application.Max(0, havuz(hk) - kk(1))
+                    kullanK(hk) = ATIL_DS(kullanK, hk) + kk(1)
                 Next kk
             End If
         Next x
     End If
+    ' Gonderen il kendi 3 aylik ihtiyacini (son 6 ay ortalamasi) depoda tutar; transfer havuzu D/K stogunu asamaz.
+    For Each kk In havuz.keys
+        hk = CStr(kk): il3 = ATIL_TESIS_IL(Left$(hk, InStr(hk, "|") - 1)): bb = vbNullString
+        If Len(il3) > 0 Then
+            If tum.Exists(il3) Then If tum(il3)(0).Exists(hk) Then bb = CStr(tum(il3)(0)(hk)(2))
+            havuz(hk) = application.Min(havuz(hk), AN_DISARI(tum, kayit, il3, hk, kullanK, bb))
+        End If
+    Next kk
     For Each r In saKayit
         ak = Trim$(CStr(r(4))) & "|" & Y_KOD_NORM(r(8))
         If r(0) = "T" Then q = SA_SAYI(r(11)) Else q = SA_SAYI(r(15))
@@ -3711,7 +3753,7 @@ Private Function KS_ANALIZ(ByRef okuma As Variant, ByRef saTarih As Date) As Col
                 For Each il2 In ADM_ILLER()
                     If CStr(il2) <> CStr(x(0)) Then
                         uy2 = AKSORA_IL_TESIS(CStr(il2), CStr(x(2))) & "|" & CStr(x(4))
-                        If Not fHavuz.Exists(uy2) Then fHavuz(uy2) = KS_FAZLA(tum, kayit, atilIlk, CStr(il2), uy2, CStr(x(6)))
+                        If Not fHavuz.Exists(uy2) Then fHavuz(uy2) = KS_FAZLA(tum, kayit, atilIlk, acik, CStr(il2), uy2, CStr(x(6)))
                         If fHavuz(uy2) > enMik Then enMik = fHavuz(uy2): enIl = CStr(il2)
                     End If
                 Next il2
@@ -3756,9 +3798,11 @@ Private Function KS_AY_SAYISI(ByVal t As String) As Long
 End Function
 
 ' Bir ilin fazla stogu: serbest (D/K) stok - atil kismi - 12 aylik ihtiyac; adetli birimde asagi tam sayi.
-Private Function KS_FAZLA(ByVal tum As Object, ByVal kayit As Object, ByVal atilIlk As Object, ByVal il As String, _
+' Ilin ayni malzeme icin acik talebi / siparisi varsa (kendi ihtiyaci icin satin aliyor) stogu fazla sayilmaz.
+Private Function KS_FAZLA(ByVal tum As Object, ByVal kayit As Object, ByVal atilIlk As Object, ByVal acik As Object, ByVal il As String, _
     ByVal k As String, ByVal birim As String) As Double
     Dim serbest As Double, yuk As Double, bd As Double, aylik As Double, atil As Double, f As Double
+    If acik.Exists(k) Then Exit Function
     bd = -1
     SA_STOK tum, il, k, serbest, yuk, bd
     If serbest <= 0.0005 Then Exit Function
@@ -3768,6 +3812,20 @@ Private Function KS_FAZLA(ByVal tum As Object, ByVal kayit As Object, ByVal atil
     If f <= 0.0005 Then Exit Function
     If KS_YUKARI(0.5, birim) = 1 Then f = Int(f + 0.000001)
     KS_FAZLA = f
+End Function
+
+' Bir ilin BASKA ile verebilecegi atil siniri: D/K stogu - kendi 3 aylik ihtiyaci (son 6 ay ortalamasi) - zaten ayrilan.
+' Gonderen il nakilden sonra kendi ihtiyacini karsilayamaz duruma dusmez (adetli birimde asagi tam sayi).
+Private Function AN_DISARI(ByVal tum As Object, ByVal kayit As Object, ByVal il As String, ByVal k As String, ByVal kullan As Object, _
+    ByVal birim As String) As Double
+    Dim serbest As Double, yuk As Double, bd As Double, aylik As Double, f As Double
+    bd = -1
+    SA_STOK tum, il, k, serbest, yuk, bd
+    If kayit.Exists(k) Then aylik = application.Max(0, CDbl(kayit(k)(3))) / 6
+    f = serbest - 3 * aylik - ATIL_DS(kullan, k)
+    If f <= 0.0005 Then Exit Function
+    If KS_YUKARI(0.5, birim) = 1 Then f = Int(f + 0.000001)
+    AN_DISARI = f
 End Function
 
 ' Adetli birimlerde yukari tam sayiya, digerlerinde 2 basamaga yukari yuvarlanir.
@@ -3974,11 +4032,15 @@ End Function
 ' Tek soru: hangi malzeme, nereden, nereye, ne kadar, ne kazandiririz. Kaynak: SATINALMA KONTROLU (acik talep / siparis
 ' atil stoktan karsilanir) ve KRITIK STOK (azalan malzeme diger ilin atil stogundan). Atil stok paylastirmali; ayni stok iki kez
 ' onerilmez (kritik stok satinalmadan kalan atil stogu kullanir). Kazanc = miktar x AKSORA stok birim degeri (satin alinmayan tutar).
+' Gonderen il kendi acik belgesini once kendi atil stoguyla karsilar, kendi 3 aylik ihtiyacini korur; acik belgesi olan il fazla saymaz.
 ' Donus: kazanc buyukten kucuge Collection of Array(0 nereden kod, 1 nereye kod, 2 sistem, 3 malzeme, 4 tanim, 5 miktar, 6 birim,
-'   7 kazanc TL, 8 ne yapilacak, 9 gerekce, 10 tur: "TRANSFER" / "KENDÝ ATIL STOÐU")
-Private Function AN_TRANSFERLER(ByRef saTarih As Date, ByRef okuma As Variant) As Collection
-    Dim d As Object, saKayit As Collection, x As Variant, kk As Variant, hedef As String, k As String, o As Variant, sBilgi As String
-    Dim an As Collection, anah() As String, idx() As Long, kod() As String, i As Long, n As Long, gerekce As String, tur As String
+'   7 kazanc TL, 8 ne yapilacak, 9 gerekce, 10 tur: "TRANSFER" / "KENDÝ ATIL STOÐU", 11 ne yapilacak (ayrintili, belge eylemleriyle),
+'   12 gerekce: gonderen il, 13 gerekce: alan il, 14 kazanc hesabi (11-14 yalniz ayrinti = True), 15 atil stoktan gelen miktar)
+Private Function AN_TRANSFERLER(ByRef saTarih As Date, ByRef okuma As Variant, Optional ByVal ayrinti As Boolean) As Collection
+    Dim d As Object, saKayit As Collection, x As Variant, kk As Variant, hedef As String, o As Variant, sBilgi As String
+    Dim an As Collection, kazV() As Double, idx() As Long, kod() As String, i As Long, n As Long, gerekce As String
+    Dim belge As String, alan As String, eylem As String, b As String, tum As Object, kayA As Object, okA As Variant
+    Dim atl As Object, gon As Object, c As Collection, bilgi As Variant, k As String, dEylem As String, g1 As String, g2 As String, g3 As String
     Set AN_TRANSFERLER = New Collection
     Set d = CreateObject("Scripting.Dictionary"): d.CompareMode = vbTextCompare
     Set saKayit = SA_KAYIT_OKU(saTarih, sBilgi)
@@ -3986,9 +4048,12 @@ Private Function AN_TRANSFERLER(ByRef saTarih As Date, ByRef okuma As Variant) A
         For Each x In SA_ANALIZ(saKayit)
             If UBound(x) >= 24 Then
                 hedef = ATIL_TESIS_IL(CStr(x(3)))
+                belge = IIf(x(0) = "T", "Talep ", "Sipariþ ") & CStr(x(5)) & IIf(Len(CStr(x(6))) > 0, "/" & CStr(x(6)), "")
                 For Each kk In AN_KAYNAKLAR(CStr(x(24)))
-                    gerekce = IIf(x(0) = "T", "Talep ", "Sipariþ ") & CStr(x(5)) & IIf(Len(CStr(x(6))) > 0, "/" & CStr(x(6)), "")
-                    AN_TR_EKLE d, CStr(kk(0)), hedef, CStr(x(1)), Y_KOD_NORM(x(9)), CStr(x(10)), kk(1), CStr(x(12)), kk(1) * x(18), gerekce, (x(0) = "T"), False
+                    alan = vbNullString: eylem = vbNullString
+                    If ayrinti Then AN_SA_METIN x, hedef, belge, kk(1), alan, eylem
+                    AN_TR_EKLE d, CStr(kk(0)), hedef, CStr(x(1)), Y_KOD_NORM(x(9)), CStr(x(10)), kk(1), CStr(x(12)), kk(1) * x(18), belge, _
+                        (x(0) = "T"), False, alan, eylem
                 Next kk
             End If
         Next x
@@ -3996,43 +4061,89 @@ Private Function AN_TRANSFERLER(ByRef saTarih As Date, ByRef okuma As Variant) A
     Set an = KS_ANALIZ(okuma, saTarih)
     For Each x In an
         If (x(19) = "KRÝTÝK" Or x(19) = "AZALIYOR") And Len(CStr(x(23))) > 0 Then
+            ' Alan ilin stogu bugunku tuketimle kac ay yeter (stok / son 6 ay ortalama aylik sarf).
+            If x(7) + x(8) <= 0.0005 Then
+                gerekce = AN_IL_EK(CStr(x(0)), "de") & " stok yok; ayda ort. " & ADM_ADET(Round(x(9), 1)) & " " & CStr(x(6)) & " kullanýlýyor"
+            Else
+                gerekce = AN_IL_EK(CStr(x(0)), "in") & " stoðu " & AN_SURE_METNI(x(10)) & " yeter (stok " & _
+                    ADM_ADET(Round(x(7) + x(8), 3)) & ", ayda ort. " & ADM_ADET(Round(x(9), 1)) & " " & CStr(x(6)) & " kullanýlýyor)"
+            End If
+            alan = vbNullString
+            If ayrinti Then alan = AN_KS_METIN(x)
             For Each kk In AN_KAYNAKLAR(CStr(x(23)))
-                ' Alan ilin stogu bugunku tuketimle kac ay yeter (stok / son 6 ay ortalama aylik sarf).
-                If x(7) + x(8) <= 0.0005 Then
-                    gerekce = Y_IL_ADI(CStr(x(0))) & "'da stok yok; ayda ort. " & ADM_ADET(Round(x(9), 1)) & " " & CStr(x(6)) & " kullanýlýyor"
-                Else
-                    gerekce = Y_IL_ADI(CStr(x(0))) & " stoðu " & AN_SURE_METNI(x(10)) & " yeter (stok " & _
-                        ADM_ADET(Round(x(7) + x(8), 3)) & ", ayda ort. " & ADM_ADET(Round(x(9), 1)) & " " & CStr(x(6)) & " kullanýlýyor)"
-                End If
-                AN_TR_EKLE d, CStr(kk(0)), CStr(x(0)), CStr(x(2)), CStr(x(4)), CStr(x(5)), kk(1), CStr(x(6)), kk(1) * x(15), gerekce, False, (kk(2) = "F")
+                AN_TR_EKLE d, CStr(kk(0)), CStr(x(0)), CStr(x(2)), CStr(x(4)), CStr(x(5)), kk(1), CStr(x(6)), kk(1) * x(15), gerekce, False, _
+                    (kk(2) = "F"), alan, vbNullString
             Next kk
         End If
     Next x
     n = d.Count
     If n = 0 Then Exit Function
-    ReDim anah(1 To n): ReDim idx(1 To n): ReDim kod(1 To n)
+    If ayrinti Then
+        Set tum = ATIL_TUM_STOK()
+        Set kayA = ATIL_KAYIT_OKU(okA)
+        ' Atil bilgisi: UY|malzeme -> Array(atil miktari, en yeni atil girisin tarihi, kac gundur atil)
+        Set atl = CreateObject("Scripting.Dictionary"): atl.CompareMode = vbTextCompare
+        On Error Resume Next
+        Set c = ATIL_HESAPLA(bilgi)
+        On Error GoTo 0
+        If Not c Is Nothing Then
+            For Each x In c
+                If IsArray(x(20)) Then If x(20)(3) > 0.0005 Then atl(CStr(x(2)) & "|" & CStr(x(3))) = Array(CDbl(x(20)(3)), CStr(x(9)), CStr(x(11)))
+            Next x
+        End If
+        ' Gonderen ilin bu listedeki toplam cikisi (baska ile nakil + kendi belgesinde kullanim): UY|malzeme -> Array(miktar, il listesi)
+        Set gon = CreateObject("Scripting.Dictionary"): gon.CompareMode = vbTextCompare
+        For Each kk In d.keys
+            o = d(kk)
+            k = AKSORA_IL_TESIS(CStr(o(0)), CStr(o(2))) & "|" & CStr(o(3))
+            If Not gon.Exists(k) Then gon.Add k, Array(0#, vbNullString)
+            x = gon(k): x(0) = x(0) + o(5)
+            x(1) = x(1) & IIf(Len(x(1)) > 0, ", ", "") & IIf(o(0) = o(1), "kendi belgesi", Y_IL_ADI(CStr(o(1)))) & " " & ADM_ADET(Round(o(5), 3))
+            gon(k) = x
+        Next kk
+    End If
+    ReDim kazV(1 To n): ReDim idx(1 To n): ReDim kod(1 To n)
     For Each kk In d.keys
-        i = i + 1: idx(i) = i: kod(i) = CStr(kk)
-        anah(i) = I_SIRA_ANAHTAR(d(kk)(7))
+        i = i + 1: idx(i) = i: kod(i) = CStr(kk): kazV(i) = Round(d(kk)(7), 2)
     Next kk
-    Y_SIRALA anah, idx, 1, n
+    AN_SIRALA_AZALAN kazV, idx, 1, n
     For i = 1 To n
         o = d(kod(idx(i)))
+        b = CStr(o(6))
         If o(0) = o(1) Then
             o(10) = "KENDÝ ATIL STOÐU"
             o(8) = "Depodaki atýl stoðu kullan" & IIf(o(11), "; talebi iptal et / azalt", "; sipariþi azalt")
+            dEylem = AN_IL_EK(CStr(o(0)), "de") & " depodaki atýl stoktan " & ADM_ADET(Round(o(5), 3)) & " " & b & " kullan, bu kadar satýn alma yapma."
         Else
             o(10) = "TRANSFER"
             o(8) = Y_IL_ADI(CStr(o(0))) & " " & ChrW(8594) & " " & Y_IL_ADI(CStr(o(1))) & " stok nakli" & IIf(o(13), "  (fazla stoktan)", "  (atýl stoktan)")
+            dEylem = Y_IL_ADI(CStr(o(0))) & " " & ChrW(8594) & " " & Y_IL_ADI(CStr(o(1))) & " stok nakli: " & ADM_ADET(Round(o(5), 3)) & " " & b & " gönder ("
+            If o(16) > 0.0005 And o(17) > 0.0005 Then
+                dEylem = dEylem & ADM_ADET(Round(o(16), 3)) & " " & b & " atýl stoktan + " & ADM_ADET(Round(o(17), 3)) & " " & b & " fazla stoktan)."
+            ElseIf o(17) > 0.0005 Then
+                dEylem = dEylem & "fazla stoktan)."
+            Else
+                dEylem = dEylem & "atýl stoktan)."
+            End If
         End If
-        AN_TRANSFERLER.Add Array(o(0), o(1), o(2), o(3), o(4), Round(o(5), 3), o(6), Round(o(7), 2), o(8), o(9), o(10))
+        g1 = vbNullString: g2 = vbNullString: g3 = vbNullString
+        If ayrinti Then
+            If Len(CStr(o(15))) > 0 Then dEylem = dEylem & " " & CStr(o(15))
+            g1 = AN_GONDEREN_METIN(o, tum, kayA, atl, gon)
+            g2 = CStr(o(14))
+            g3 = AN_KAZANC_METIN(o, tum)
+        End If
+        AN_TRANSFERLER.Add Array(o(0), o(1), o(2), o(3), o(4), Round(o(5), 3), o(6), Round(o(7), 2), o(8), o(9), o(10), dEylem, g1, g2, g3, _
+            Round(o(16), 3))
     Next i
 End Function
 
-' Ayni rota + malzeme tek satir; gerekceler birlesir (en fazla 3 belge + adet).
+' Ayni rota + malzeme tek satir. Kisa gerekce (sayfa) en fazla 3 belge + adet; ayrintili alan metni ve belge eylemleri kisaltilmaz.
+' o: 0 kaynak, 1 hedef, 2 sistem, 3 malzeme, 4 tanim, 5 miktar, 6 birim, 7 kazanc, 8 ne yapilacak, 9 kisa gerekce, 10 tur,
+'    11 talep var, 12 kaynak sayisi, 13 fazla var, 14 alan il gerekcesi, 15 belge eylemleri, 16 atil miktar, 17 fazla miktar
 Private Sub AN_TR_EKLE(ByVal d As Object, ByVal kaynak As String, ByVal hedef As String, ByVal sis As String, ByVal mal As String, _
     ByVal tanim As String, ByVal miktar As Double, ByVal birim As String, ByVal kazanc As Double, ByVal gerekce As String, ByVal talep As Boolean, _
-    ByVal fazla As Boolean)
+    ByVal fazla As Boolean, ByVal alan As String, ByVal eylem As String)
     Dim k As String, o As Variant
     If miktar <= 0.0005 Or Len(kaynak) = 0 Or Len(hedef) = 0 Then Exit Sub
     k = kaynak & "|" & hedef & "|" & sis & "|" & mal
@@ -4042,10 +4153,177 @@ Private Sub AN_TR_EKLE(ByVal d As Object, ByVal kaynak As String, ByVal hedef As
         If o(12) <= 3 Then o(9) = o(9) & ", " & gerekce Else If o(12) = 4 Then o(9) = o(9) & " ..."
         If talep Then o(11) = True
         If fazla Then o(13) = True
+        If Len(alan) > 0 And InStr(1, CStr(o(14)), alan, vbBinaryCompare) = 0 Then o(14) = o(14) & IIf(Len(o(14)) > 0, vbLf, "") & alan
+        If Len(eylem) > 0 Then o(15) = o(15) & IIf(Len(o(15)) > 0, " ", "") & eylem
     Else
-        o = Array(kaynak, hedef, sis, mal, tanim, miktar, birim, kazanc, vbNullString, gerekce, vbNullString, talep, 1, fazla)
+        o = Array(kaynak, hedef, sis, mal, tanim, miktar, birim, kazanc, vbNullString, gerekce, vbNullString, talep, 1, fazla, alan, eylem, 0#, 0#)
     End If
+    If fazla Then o(17) = o(17) + miktar Else o(16) = o(16) + miktar
     d(k) = o
+End Sub
+
+' Il adi + Turkce ek: "de" bulunma (Artvin'de, Trabzon'da), "den" ayrilma, "e" yonelme (Rize'ye, Giresun'a), "in" tamlayan.
+Private Function AN_IL_EK(ByVal il As String, ByVal ek As String) As String
+    Dim a As String, k As Long
+    Select Case UCase$(Trim$(il))
+        Case "TRABZON", "GIRESUN": k = 1
+        Case "RIZE", "GUMUSHANE": k = 2
+        Case Else: k = 3
+    End Select
+    a = Y_IL_ADI(il) & "'"
+    Select Case ek
+        Case "de": AN_IL_EK = a & IIf(k = 1, "da", "de")
+        Case "den": AN_IL_EK = a & IIf(k = 1, "dan", "den")
+        Case "e": AN_IL_EK = a & Choose(k, "a", "ye", "e")
+        Case "in": AN_IL_EK = a & Choose(k, "un", "nin", "in")
+        Case Else: AN_IL_EK = Y_IL_ADI(il)
+    End Select
+End Function
+
+' Miktar + birim metni (3 basamak).
+Private Function AN_MB(ByVal x As Double, ByVal b As String) As String
+    AN_MB = ADM_ADET(Round(x, 3)) & " " & b
+End Function
+
+Private Function AN_TL(ByVal x As Double) As String
+    AN_TL = AKSORA_SAYI_METNI(Round(x, 2), "#,##0.00") & " TL"
+End Function
+
+' SATINALMA kaynagi: alan ilin acik belgesi (ayrintili) ve belge icin yapilacak.
+Private Sub AN_SA_METIN(ByVal x As Variant, ByVal hedef As String, ByVal belge As String, ByVal q As Double, ByRef alan As String, _
+    ByRef eylem As String)
+    Dim b As String, kal As Double, talep As Boolean
+    b = CStr(x(12)): talep = (x(0) = "T")
+    alan = AN_IL_EK(hedef, "de") & " açýk " & IIf(talep, "talep ", "sipariþ ") & CStr(x(5)) & IIf(Len(CStr(x(6))) > 0, " kalem " & CStr(x(6)), "")
+    If Len(Trim$(CStr(x(7)))) > 0 Or Len(Trim$(CStr(x(8)))) > 0 Then
+        alan = alan & " (" & Trim$(CStr(x(7))) & IIf(Len(Trim$(CStr(x(8)))) > 0, IIf(Len(Trim$(CStr(x(7)))) > 0, ", ", "") & _
+            IIf(talep, "talep eden: ", "satýcý: ") & Trim$(CStr(x(8))), "") & ")"
+    End If
+    alan = alan & ": " & AN_MB(x(11), b) & IIf(talep, " satýn alýnmak üzere bekliyor.", " henüz teslim alýnmadý (teslim edilecek miktar).")
+    alan = alan & " " & AN_IL_EK(hedef, "in") & " D/K depolarýndaki stoðu: " & AN_MB(x(13), b) & "."
+    alan = alan & " Bu belgeden " & AN_MB(x(17), b) & " atýl stoktan karþýlanýyor"
+    kal = x(11) - x(17)
+    If kal > 0.0005 Then alan = alan & "; kalan " & AN_MB(kal, b) & " için satýn alma sürer." Else alan = alan & "; belge için satýn alma gerekmez."
+    If kal > 0.0005 Then
+        eylem = belge & ": " & IIf(talep, "talep", "sipariþ") & " miktarýný " & AN_MB(x(11), b) & " yerine " & AN_MB(kal, b) & " yap."
+    Else
+        eylem = belge & ": " & IIf(talep, "talebi iptal et", "sipariþin teslim edilecek kýsmýný (" & AN_MB(x(11), b) & ") iptal et") & _
+            " (tamamý atýl stoktan karþýlanýyor)."
+    End If
+End Sub
+
+' KRITIK STOK kaynagi: alan ilin stok, tuketim, acik belge ve 3 aylik ihtiyac hesabi.
+Private Function AN_KS_METIN(ByVal x As Variant) As String
+    Dim b As String, t As String, ih As Double, il As String
+    b = CStr(x(6)): il = CStr(x(0))
+    If x(7) + x(8) <= 0.0005 Then
+        t = AN_IL_EK(il, "de") & " bu malzemeden stok yok (D/K ve yüklenici depolarý 0)."
+    Else
+        t = AN_IL_EK(il, "in") & " stoðu: D/K depolarý " & AN_MB(x(7), b) & IIf(x(8) > 0.0005, " + yüklenici depolarý " & AN_MB(x(8), b) & _
+            " = " & AN_MB(x(7) + x(8), b), "") & "."
+    End If
+    t = t & " Son 6 ayda " & AN_MB(x(20), b) & " kullanýldý (ayda ortalama " & ADM_ADET(Round(x(9), 2)) & " " & b & ")"
+    If IsNumeric(x(21)) Then If x(21) > 0 Then t = t & ", son kullaným " & Format$(CDate(x(21)), "dd.mm.yyyy")
+    t = t & ". Stok " & IIf(x(7) + x(8) <= 0.0005, "hiç yok", AN_SURE_METNI(x(10)) & " yeter") & " " & ChrW(8594) & " durum " & CStr(x(19)) & _
+        " (hedef: en az 3 aylýk stok)."
+    t = t & " Açýk talep " & AN_MB(x(11), b) & ", açýk sipariþ " & AN_MB(x(12), b) & "."
+    ih = 3 * x(9) - (x(7) + x(8) + x(11) + x(12))
+    If ih > 0.0005 Then ih = KS_YUKARI(ih, b)
+    t = t & " 3 aylýk ihtiyaç " & AN_MB(3 * x(9), b) & "; stok ve açýk belgeler düþülünce eksik " & AN_MB(ih, b) & "."
+    t = t & " Eksiðe önerilen nakiller: " & CStr(x(17)) & " (toplam " & AN_MB(x(18), b) & ")"
+    If x(14) > 0.0005 Then
+        t = t & "; nakillerden sonra kalan " & AN_MB(x(14), b) & " için satýn alma gerekir."
+    Else
+        t = t & "; eksik tamamen nakille kapanýr, satýn alma gerekmez."
+    End If
+    AN_KS_METIN = t
+End Function
+
+' Gonderen ilin durumu: stok, atil (yasi) / fazla hesabi, tuketimi ve bu listedeki butun cikislardan sonra kalan.
+Private Function AN_GONDEREN_METIN(ByVal o As Variant, ByVal tum As Object, ByVal kayA As Object, ByVal atl As Object, ByVal gon As Object) As String
+    Dim il As String, k As String, b As String, serbest As Double, yuk As Double, bd As Double, sarf6 As Double, aylik As Double
+    Dim t As String, a As Variant, atilQ As Double, fz As Double, kal As Double, g As Variant
+    il = CStr(o(0)): b = CStr(o(6))
+    k = AKSORA_IL_TESIS(il, CStr(o(2))) & "|" & CStr(o(3))
+    bd = -1
+    SA_STOK tum, il, k, serbest, yuk, bd
+    If kayA.Exists(k) Then sarf6 = application.Max(0, CDbl(kayA(k)(3)))
+    aylik = sarf6 / 6
+    If atl.Exists(k) Then a = atl(k): atilQ = a(0)
+    t = AN_IL_EK(il, "in") & " stoðu: D/K depolarý " & AN_MB(serbest, b) & IIf(yuk > 0.0005, " (+ yüklenici depolarý " & AN_MB(yuk, b) & ")", "") & "."
+    If atilQ > 0.0005 Then
+        t = t & " Bunun " & AN_MB(atilQ, b) & " kadarý ATIL: 24 aydan eski giriþlerden kalan stok"
+        If Len(CStr(a(1))) > 0 Then
+            If IsDate(CStr(a(1))) Then
+                t = t & " (en yeni atýl giriþ " & CStr(a(1)) & IIf(Len(CStr(a(2))) > 0, ", " & CStr(a(2)), "") & ")"
+            Else
+                t = t & " (giriþ " & CStr(a(1)) & ")"
+            End If
+        End If
+        t = t & "."
+    End If
+    If sarf6 > 0.0005 Then
+        t = t & " Son 6 ayda " & AN_MB(sarf6, b) & " kullanýldý (ayda ortalama " & ADM_ADET(Round(aylik, 2)) & " " & b & ")."
+    Else
+        t = t & " Son 6 ayda hiç kullanýlmadý."
+    End If
+    If o(0) = o(1) Then
+        t = t & " Ayný ilin açýk talebi / sipariþi var: yeni satýn alma yerine önce depodaki atýl stok kullanýlýr."
+    Else
+        If o(16) > 0.0005 Then
+            t = t & " Atýl stoktan gönderim: " & AN_MB(o(16), b) & IIf(aylik > 0.0005, "; " & AN_IL_EK(il, "in") & " kendi 3 aylýk ihtiyacý (" & _
+                AN_MB(3 * aylik, b) & ") depoda kalýr", "") & "."
+        End If
+        If o(17) > 0.0005 Then
+            fz = serbest - atilQ - 12 * aylik
+            t = t & " Fazla stoktan gönderim: " & AN_MB(o(17), b) & ". Fazla stok = D/K stoðu " & AN_MB(serbest, b) & IIf(atilQ > 0.0005, " - atýl " & _
+                AN_MB(atilQ, b), "") & " - 12 aylýk kendi ihtiyacý " & AN_MB(12 * aylik, b) & " = " & AN_MB(application.Max(0, fz), b) & _
+                "; " & AN_IL_EK(il, "in") & " bu malzeme için açýk talebi / sipariþi yok."
+        End If
+    End If
+    If gon.Exists(k) Then
+        g = gon(k)
+        kal = serbest - g(0)
+        t = t & " Bu listede " & AN_IL_EK(il, "den") & " toplam çýkýþ " & AN_MB(g(0), b) & " (" & CStr(g(1)) & "); hepsi yapýlýnca D/K depolarýnda " & _
+            AN_MB(application.Max(0, kal), b) & " kalýr"
+        If aylik > 0.0005 Then
+            t = t & " (" & IIf(kal > 0.0005, AN_SURE_METNI(kal / aylik), "stok yok") & " yeter)."
+        Else
+            t = t & "."
+        End If
+    End If
+    AN_GONDEREN_METIN = t
+End Function
+
+' Kazanc hesabi: miktar x stok birim degeri (alan ilin stok degeri / stok miktari; alan ilde stok yoksa stoku olan ilk ilden).
+Private Function AN_KAZANC_METIN(ByVal o As Variant, ByVal tum As Object) As String
+    Dim k As String, s As Double, y As Double, bd As Double, u As Double, b As String
+    b = CStr(o(6))
+    If o(5) > 0.0005 Then u = o(7) / o(5)
+    k = AKSORA_IL_TESIS(CStr(o(1)), CStr(o(2))) & "|" & CStr(o(3))
+    SA_STOK tum, CStr(o(1)), k, s, y, bd
+    AN_KAZANC_METIN = "Kazanç = " & AN_MB(o(5), b) & " x " & AN_TL(u) & " = " & AN_TL(o(7)) & ". Birim deðer: " & _
+        IIf(bd > 0, AN_IL_EK(CStr(o(1)), "in") & " AKSORA stok birim deðeri (stok deðeri / stok miktarý).", _
+        AN_IL_EK(CStr(o(1)), "de") & " stok olmadýðý için malzemenin stokta olduðu ilk ilin birim deðeri.") & _
+        " Bu miktar " & IIf(o(0) = o(1), "satýn alýnmaz (açýk belge azaltýlýr).", "satýn alýnmaz; " & AN_IL_EK(CStr(o(0)), "in") & _
+        " stoðu kullanýlýr.")
+End Function
+
+' Kazanca gore buyukten kucuge (sayisal; esitlikte giris sirasi korunmaz).
+Private Sub AN_SIRALA_AZALAN(ByRef v() As Double, ByRef idx() As Long, ByVal ilk As Long, ByVal son As Long)
+    Dim i As Long, j As Long, p As Double, tv As Double, tl As Long
+    i = ilk: j = son: p = v((ilk + son) \ 2)
+    Do While i <= j
+        Do While v(i) > p: i = i + 1: Loop
+        Do While v(j) < p: j = j - 1: Loop
+        If i <= j Then
+            tv = v(i): v(i) = v(j): v(j) = tv
+            tl = idx(i): idx(i) = idx(j): idx(j) = tl
+            i = i + 1: j = j - 1
+        End If
+    Loop
+    If ilk < j Then AN_SIRALA_AZALAN v, idx, ilk, j
+    If i < son Then AN_SIRALA_AZALAN v, idx, i, son
 End Sub
 
 Public Function AKSORA_TRANSFER_SAYFA(ByVal sh As Object) As Boolean
@@ -4276,7 +4554,7 @@ Public Sub AKSORA_TRANSFER_EXCEL()
     AN_ONB_AC
     On Error GoTo Hata
     application.EnableEvents = False: application.ScreenUpdating = False
-    Set liste = AN_TRANSFERLER(saTarih, okuma)
+    Set liste = AN_TRANSFERLER(saTarih, okuma, True)
     If liste.Count = 0 Then
         AN_ONB_KAPAT
         application.EnableEvents = ev: application.ScreenUpdating = True
@@ -4300,13 +4578,14 @@ Public Sub AKSORA_TRANSFER_EXCEL()
         For Each x In liste
             If il = "TUM" Or x(0) = il Then n = n + 1: top = top + x(7)
         Next x
-        ReDim veri(1 To n, 1 To 10)
+        ReDim veri(1 To n, 1 To 12)
         j = 0
         For Each x In liste
             If il = "TUM" Or x(0) = il Then
                 j = j + 1
                 veri(j, 1) = Y_IL_ADI(CStr(x(0))): veri(j, 2) = Y_IL_ADI(CStr(x(1))): veri(j, 3) = x(2): veri(j, 4) = x(3)
-                veri(j, 5) = x(4): veri(j, 6) = x(5): veri(j, 7) = x(6): veri(j, 8) = x(7): veri(j, 9) = x(8): veri(j, 10) = x(9)
+                veri(j, 5) = x(4): veri(j, 6) = x(5): veri(j, 7) = x(6): veri(j, 8) = x(7): veri(j, 9) = x(11)
+                veri(j, 10) = x(12): veri(j, 11) = x(13): veri(j, 12) = x(14)
             End If
         Next x
         Set c = wb.Worksheets(i)
@@ -4316,14 +4595,22 @@ Public Sub AKSORA_TRANSFER_EXCEL()
             ust = "TRANSFER LÝSTESÝ  |  " & Y_IL_ADI(CStr(il)) & " gönderecek  |  " & AKSORA_SAYI_METNI(Round(top, 2), "#,##0.00") & " TL kazanç"
         End If
         AKSORA_EXCEL_SAYFA c, Array("Nereden", "Nereye", "Sistem", "Malzeme", "Kýsa metin", "Miktar", "Birim", "Kazanç (TL)", _
-            "Ne yapýlacak", "Gerekçe"), veri, n, Array(12, 12, 8, 13, 42, 11, 7, 17, 34, 40), _
-            Array("@", "@", "@", "0", "@", "General", "@", "#,##0.00 ""TL""", "@", "@"), _
-            Array(xlCenter, xlCenter, xlCenter, xlCenter, xlLeft, xlRight, xlCenter, xlRight, xlLeft, xlLeft), ust, _
-            "Kazanç = miktar x AKSORA stok birim deðeri  |  Ayný atýl stok iki kez önerilmez", IIf(il = "TUM", "Tüm Liste", Y_IL_ADI(CStr(il)) & " Gönderecek"), Empty
+            "Ne yapýlacak", "Gerekçe: gönderen il (neden verebilir)", "Gerekçe: alan il (neden ihtiyacý var)", "Kazanç hesabý"), veri, n, _
+            Array(11, 11, 7, 12, 30, 10, 6, 15, 40, 62, 62, 40), _
+            Array("@", "@", "@", "0", "@", "General", "@", "#,##0.00 ""TL""", "@", "@", "@", "@"), _
+            Array(xlCenter, xlCenter, xlCenter, xlCenter, xlLeft, xlRight, xlCenter, xlRight, xlLeft, xlLeft, xlLeft, xlLeft), ust, _
+            "Kazanç = miktar x AKSORA stok birim deðeri  |  Ayný atýl stok iki kez önerilmez  |  Gönderen il kendi belgesini ve 3 aylýk ihtiyacýný korur", _
+            IIf(il = "TUM", "Tüm Liste", Y_IL_ADI(CStr(il)) & " Gönderecek"), Empty
         AKSORA_V13_MIKTAR_BICIMI c.Range(c.Cells(5, 6), c.Cells(n + 4, 6))
         c.Range(c.Cells(5, 8), c.Cells(n + 4, 8)).Font.bold = True
         c.Range(c.Cells(5, 8), c.Cells(n + 4, 8)).Font.Color = RGB(21, 128, 61)
+        With c.Range(c.Cells(5, 9), c.Cells(n + 4, 12))
+            .WrapText = True: .VerticalAlignment = xlTop
+        End With
+        c.Range(c.Cells(5, 1), c.Cells(n + 4, 8)).VerticalAlignment = xlTop
+        c.Range(c.Cells(5, 1), c.Cells(n + 4, 12)).Rows.AutoFit
     Next i
+    TR_KURAL_SAYFA wb
     wb.Worksheets(1).Activate
     sonuc = AKSORA_EXCEL_BITIR(wb, AKSORA_MASAUSTU() & application.PathSeparator & _
         AKSORA_DOSYA_ADI("Transfer Listesi - " & Format$(Date, "dd.mm.yyyy")) & ".xlsx", False)
@@ -4342,6 +4629,35 @@ Hata:
     If ac Then AKSORA_BEKLE_KAPAT
     On Error GoTo 0
     MsgBox "Transfer listesi Excel'e aktarýlamadý." & vbCrLf & vbCrLf & metin & " (" & no & ")", vbExclamation, "AKSORA"
+End Sub
+
+' Excel'e son sayfa: transfer listesinin hesap kurallari (organizasyonda listeyi okuyan herkes icin).
+Private Sub TR_KURAL_SAYFA(ByVal wb As Workbook)
+    Dim c As Worksheet, t As Variant, i As Long
+    Set c = wb.Worksheets.Add(After:=wb.Worksheets(wb.Worksheets.Count))
+    On Error Resume Next
+    c.Name = "Hesap Kurallarý"
+    On Error GoTo 0
+    t = Array("TRANSFER LÝSTESÝ  |  Hesap kurallarý  |  AKSORA ile hazýrlanmýþtýr", "", _
+        "1. Kaynaklar: stok sayfalarý (D/K depolarý + yüklenici depolarý), ATIL STOK SAP okumasý (MB51: giriþler, son 6 ay kullaným), SATINALMA KONTROLÜ (açýk talep / sipariþ).", _
+        "2. ATIL stok: eldeki stok en yeni giriþten baþlayarak giriþlere daðýtýlýr; 24 aydan eski giriþten kalan kýsým atýldýr (HURDA ve ÇIKMA/BEDELSÝZ partiler hariç).", _
+        "3. Açýk talep / sipariþ: her il önce KENDÝ atýl stoðunu kullanýr (talepler önce, sonra sipariþler); kalan belge için baþka illerin atýl stoðuna bakýlýr.", _
+        "4. Baþka ile atýl gönderen il, D/K depolarýnda kendi 3 aylýk ihtiyacýný (son 6 ay ortalamasý x 3) tutar; nakil sonrasý kendisi kritik duruma düþmez.", _
+        "5. Kritik stok: stoðu 3 aydan az yeten ve açýk belgelerle de 3 aya ulaþmayan il (KRÝTÝK: 1 aydan az, AZALIYOR: 1-3 ay). Eksik = 3 aylýk ihtiyaç - stok - açýk talep - açýk sipariþ.", _
+        "6. Eksik önce diðer illerin kalan atýl stoðundan, yetmezse FAZLA stoktan karþýlanýr. Fazla stok = D/K stoðu - atýl kýsmý - 12 aylýk kendi ihtiyacý; açýk talebi / sipariþi olan il fazla saymaz.", _
+        "7. Düzensiz kullaným (son 6 ayýn 3'ünden azýnda kullaným) kritik sayýlmaz. Adetli malzemede miktarlar tam sayýdýr.", _
+        "8. Ayný atýl / fazla stok iki kez önerilmez (paylaþtýrmalý). Ayný rota ve malzeme tek satýrdýr; belgeler 'Ne yapýlacak' sütununda tek tek yazýlýr.", _
+        "9. Kazanç = miktar x alan ilin AKSORA stok birim deðeri (stok deðeri / stok miktarý); alan ilde stok yoksa stoðu olan ilk ilin birim deðeri. Satýn alýnmayan tutardýr.", _
+        "10. Liste en çok kazandýrandan baþlar. Her il sayfasý o ilin GÖNDERECEÐÝ (ve kendi deposundan kullanacaðý) kalemleri gösterir.")
+    ' Kurallar 5. satirdan (Excel kitabi ilk 4 satiri baslik olarak sabitler).
+    c.Cells(1, 1).Value2 = t(0)
+    For i = 2 To UBound(t)
+        c.Cells(i + 3, 1).Value2 = t(i)
+    Next i
+    c.Cells.Font.Name = "Aptos": c.Cells.Font.Size = 10
+    c.Range("A1").Font.bold = True: c.Range("A1").Font.Size = 12
+    c.Columns(1).ColumnWidth = 160
+    c.Range("A5:A" & UBound(t) + 3).WrapText = True
 End Sub
 
 '---------- Yonetim Merkezi: analiz uyarilari ve kritik stok ozeti ----------
@@ -4444,13 +4760,13 @@ Private Function ATIL_ISLEM_HESAPLA(ByVal c As Collection, ByVal ilSec As String
     Set trM = CreateObject("Scripting.Dictionary"): trM.CompareMode = vbTextCompare
     Set kd = CreateObject("Scripting.Dictionary"): kd.CompareMode = vbTextCompare
     For Each x In AN_TRANSFERLER(sat, ok2)
-        If InStr(CStr(x(8)), "fazla stoktan") = 0 Then
+        If x(15) > 0.0005 Then
             k = AKSORA_IL_TESIS(CStr(x(0)), CStr(x(2))) & "|" & CStr(x(3))
             If x(0) = x(1) Then
-                kd(k) = ATIL_DS(kd, k) + x(5)
+                kd(k) = ATIL_DS(kd, k) + x(15)
             Else
-                tr(k) = ATIL_DS(tr, k) + x(5)
-                trM(k) = IIf(trM.Exists(k), trM(k) & ", ", "") & Y_IL_ADI(CStr(x(1))) & " " & ADM_ADET(x(5))
+                tr(k) = ATIL_DS(tr, k) + x(15)
+                trM(k) = IIf(trM.Exists(k), trM(k) & ", ", "") & Y_IL_ADI(CStr(x(1))) & " " & ADM_ADET(x(15))
             End If
         End If
     Next x
