@@ -2189,11 +2189,12 @@ ayrinti:
     Else
         ' tum riskli malzemeler
         r = 12
-        Y_BOLUM ws, r, "ATIL VE ATILA YAKLAÞAN MALZEMELER (" & n & ")", "Riskli miktar: stoðun 18 aydan eski giriþlere ait kýsmý. Sýra: durum (ATIL önce), sonra riskli deðer. Baþlýklardan filtrelenebilir.", 12
+        Y_BOLUM ws, r, "ATIL VE ATILA YAKLAÞAN MALZEMELER (" & n & ")", "Bir malzemenin stoðu yaþlara bölünür: Atýl (24 ay+), 3 ay kaldý (21-24), 6 ay kaldý (18-21). " & _
+            "Sütun toplamlarý üstteki kartlarla aynýdýr (Durum sütunu en yaþlý kýsmý gösterir).", 12
         ws.Rows(r).RowHeight = 30
         r = r + 1
         Y_BASLIK_SATIRI ws.Range(ws.Cells(r, 1), ws.Cells(r, 12)), Array("Ýl", "Sistem", "Malzeme", "Taným", "Kategori", _
-            "Stok", "Riskli miktar", "Riskli deðer", "Riskli giriþ", "Gün sayacý", "Durum", "Transfer önerisi")
+            "Stok", "Atýl miktar", "Atýl deðer", "3 ay kaldý deðer", "6 ay kaldý deðer", "Durum", "En yeni riskli giriþ  •  gün sayacý")
         ws.Rows(r).RowHeight = 30
         a1 = r
         If n = 0 Then
@@ -2212,13 +2213,12 @@ ayrinti:
             For i = 1 To n
                 x = satir(idx(i))
                 ATIL_SATIR tablo, i, x
-                If Len(x(13)) > 0 Then tablo(i, 12) = ChrW(8594) & " " & Y_IL_ADI(CStr(x(13))) & "  (" & x(18) & ")"
             Next i
             ATIL_TABLO_YAZ ws, a1 + 1, tablo
             r = a1 + n
             ATIL_TABLO_BICIM ws, a1 + 1, r
             ws.Range(ws.Cells(a1 + 1, 11), ws.Cells(r, 11)).HorizontalAlignment = xlCenter
-            ws.Range(ws.Cells(a1 + 1, 12), ws.Cells(r, 12)).Font.Color = RGB(20, 103, 173)
+            ws.Range(ws.Cells(a1 + 1, 12), ws.Cells(r, 12)).HorizontalAlignment = xlLeft
             ws.Range(ws.Cells(a1, 1), ws.Cells(r, 12)).AutoFilter
             Set s = Y_DUGME(ws, "ATIL_KANIT", "SEÇÝLÝ MALZEME: KANIT", w - 190, ws.Rows(12).top + 1, 190, 28, RGB(20, 103, 173), "AKSORA_ATIL_KANIT")
         End If
@@ -2235,11 +2235,14 @@ Private Sub ATIL_SATIR(ByRef tablo() As Variant, ByVal r As Long, ByVal x As Var
     tablo(r, 4) = x(4)
     tablo(r, 5) = x(5)
     tablo(r, 6) = x(6)
-    tablo(r, 7) = x(21)
-    tablo(r, 8) = Round(x(22), 2)
-    tablo(r, 9) = CStr(x(9))
-    tablo(r, 10) = x(11)
+    ' Kartlarla ayni ayrim: x(20) miktar, x(19) deger (1: 6 ay kaldi, 2: 3 ay kaldi, 3: atil). Sifir olan hucre bos.
+    If IsArray(x(20)) Then
+        If x(20)(3) > 0.0000001 Then tablo(r, 7) = Round(x(20)(3), 3): tablo(r, 8) = CDbl(x(19)(3))
+        If x(20)(2) > 0.0000001 Then tablo(r, 9) = CDbl(x(19)(2))
+        If x(20)(1) > 0.0000001 Then tablo(r, 10) = CDbl(x(19)(1))
+    End If
     tablo(r, 11) = ATIL_DURUM_ADI(CLng(x(10)))
+    tablo(r, 12) = CStr(x(9)) & IIf(Len(CStr(x(11))) > 0, "  •  " & CStr(x(11)), "")
 End Sub
 
 ' Malzeme kodu ve tarih metin olarak yazilir (bastaki sifirlar / tarih donusumu olmaz).
@@ -2247,7 +2250,7 @@ Private Sub ATIL_TABLO_YAZ(ByVal ws As Worksheet, ByVal a1 As Long, ByRef tablo(
     Dim m As Long
     m = UBound(tablo, 1)
     ws.Range(ws.Cells(a1, 3), ws.Cells(a1 + m - 1, 3)).NumberFormat = "@"
-    ws.Range(ws.Cells(a1, 9), ws.Cells(a1 + m - 1, 9)).NumberFormat = "@"
+    ws.Range(ws.Cells(a1, 12), ws.Cells(a1 + m - 1, 12)).NumberFormat = "@"
     ws.Cells(a1, 1).Resize(m, 12).Value2 = tablo
 End Sub
 
@@ -2257,13 +2260,12 @@ Private Sub ATIL_TABLO_BICIM(ByVal ws As Worksheet, ByVal a1 As Long, ByVal r As
     ws.Range(ws.Cells(a1, 1), ws.Cells(r, 1)).Font.bold = True
     ws.Range(ws.Cells(a1, 2), ws.Cells(r, 3)).HorizontalAlignment = xlCenter
     ws.Range(ws.Cells(a1, 5), ws.Cells(r, 5)).HorizontalAlignment = xlCenter
-    ws.Range(ws.Cells(a1, 9), ws.Cells(r, 10)).HorizontalAlignment = xlCenter
     ws.Range(ws.Cells(a1, 4), ws.Cells(r, 4)).WrapText = False
     ws.Range(ws.Cells(a1, 12), ws.Cells(r, 12)).WrapText = False
     AKSORA_V13_MIKTAR_BICIMI ws.Range(ws.Cells(a1, 6), ws.Cells(r, 6))
     AKSORA_V13_MIKTAR_BICIMI ws.Range(ws.Cells(a1, 7), ws.Cells(r, 7))
-    ws.Range(ws.Cells(a1, 7), ws.Cells(r, 7)).Font.bold = True
-    ws.Range(ws.Cells(a1, 8), ws.Cells(r, 8)).NumberFormat = "#,##0.00 ""TL"""
+    ws.Range(ws.Cells(a1, 7), ws.Cells(r, 8)).Font.bold = True
+    ws.Range(ws.Cells(a1, 8), ws.Cells(r, 10)).NumberFormat = "#,##0.00 ""TL"""
     ATIL_DURUM_RENK ws.Range(ws.Cells(a1, 11), ws.Cells(r, 11))
 End Sub
 
@@ -6286,30 +6288,31 @@ Public Sub AKSORA_ATIL_EXCEL()
                     j = j + 1
                     veri(j, 1) = Y_IL_ADI(CStr(x(0))): veri(j, 2) = x(1): veri(j, 3) = CStr(x(3)): veri(j, 4) = x(4)
                     veri(j, 5) = x(5): veri(j, 6) = ATIL_DEPO_METIN(x(15)): veri(j, 7) = x(6): veri(j, 8) = x(7)
-                    ' Riskli miktar ikiye ayrilir: ATIL (24 aydan eski) ve atila yaklasan (18-24 ay); ATIL satirinda da yaklasan kisim olabilir.
+                    ' Stok yaslara bolunur (sayfadaki kartlarla ayni): ATIL (24 ay+), 3 ay kaldi (21-24), 6 ay kaldi (18-21). Sifir hucre bos.
                     If IsArray(x(20)) Then
-                        veri(j, 9) = Round(x(20)(3), 3): veri(j, 10) = Round(x(19)(3), 2): veri(j, 11) = Round(x(20)(1) + x(20)(2), 3)
+                        If x(20)(3) > 0.0000001 Then veri(j, 9) = Round(x(20)(3), 3): veri(j, 10) = CDbl(x(19)(3))
+                        If x(20)(2) > 0.0000001 Then veri(j, 11) = CDbl(x(19)(2))
+                        If x(20)(1) > 0.0000001 Then veri(j, 12) = CDbl(x(19)(1))
                     End If
-                    veri(j, 12) = Round(x(22), 2): veri(j, 13) = CStr(x(9)): veri(j, 14) = x(11)
+                    veri(j, 13) = CStr(x(9)): veri(j, 14) = x(11)
                     veri(j, 15) = ATIL_DURUM_ADI(CLng(x(10)))
                     ik = CStr(x(0)) & "|" & CStr(x(1)) & "|" & CStr(x(3))
                     If isD.Exists(ik) Then veri(j, 16) = isD(ik) Else veri(j, 16) = vbNullString
                 End If
             Next i
             AKSORA_EXCEL_SAYFA ws, Array("Ýl", "Sistem", "Malzeme", "Taným", "Kategori", "Depolar (adet)", "Stok", "Birim", _
-                "Atýl miktar (24 aydan eski)", "Atýl deðer (TL)", "Atýla yaklaþan miktar (18-24 ay)", "Riskli deðer toplam (TL)", _
+                "Atýl miktar (24 aydan eski)", "Atýl deðer (TL)", "3 ay kaldý deðer (TL)", "6 ay kaldý deðer (TL)", _
                 "En yeni atýl / riskli giriþ", "Gün sayacý", "Durum", "Ne yapýlmalý (ATIL STOK sayfasýyla ayný)"), veri, m, _
                 Array(11, 7, 12, 38, 10, 28, 10, 6, 12, 16, 13, 16, 12, 16, 12, 70), _
-                Array("@", "@", "0", "@", "@", "@", "General", "@", "General", "#,##0.00 ""TL""", "General", "#,##0.00 ""TL""", "@", "@", "@", "@"), _
+                Array("@", "@", "0", "@", "@", "@", "General", "@", "General", "#,##0.00 ""TL""", "#,##0.00 ""TL""", "#,##0.00 ""TL""", "@", "@", "@", "@"), _
                 Array(xlCenter, xlCenter, xlCenter, xlLeft, xlCenter, xlLeft, xlRight, xlCenter, xlRight, xlRight, xlRight, xlRight, xlCenter, _
                     xlCenter, xlCenter, xlLeft), _
                 "ATIL STOK  |  " & IIf(il = "TUM", "Tüm iller", Y_IL_ADI(CStr(il))) & "  |  " & m & " kalem  |  atýl deðer " & _
                     AKSORA_SAYI_METNI(Round(topAt, 2), "#,##0.00") & " TL  •  riskli deðer toplam " & AKSORA_SAYI_METNI(Round(top, 2), "#,##0.00") & " TL", _
-                "Atýl: stoðun 24 aydan eski giriþe ait kýsmý; atýla yaklaþan: 18-24 ay  •  D, K ve yüklenici depolarý  •  Deðer: miktar x AKSORA stok birim deðeri", _
+                "Stok yaþlara bölünür: atýl 24 ay+, 3 ay kaldý 21-24, 6 ay kaldý 18-21 (sütun toplamlarý ATIL STOK kartlarýyla ayný)  •  D, K ve yüklenici depolarý", _
                 IIf(il = "TUM", "Tüm Ýller", Y_IL_ADI(CStr(il)) & IIf(CStr(il) = kendi, " (kendi)", "")), Empty
             AKSORA_V13_MIKTAR_BICIMI ws.Range(ws.Cells(5, 7), ws.Cells(m + 4, 7))
             AKSORA_V13_MIKTAR_BICIMI ws.Range(ws.Cells(5, 9), ws.Cells(m + 4, 9))
-            AKSORA_V13_MIKTAR_BICIMI ws.Range(ws.Cells(5, 11), ws.Cells(m + 4, 11))
             For k = 1 To m
                 Select Case CStr(veri(k, 15))
                     Case "ATIL": ws.Cells(k + 4, 15).Interior.Color = RGB(220, 38, 38): ws.Cells(k + 4, 15).Font.Color = vbWhite

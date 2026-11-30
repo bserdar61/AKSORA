@@ -1043,3 +1043,7 @@ AKSORA\KAYITLAR           AKSORA_SAP_TESHIS.txt, AKSORA_BIRIM/TASARIM_ONCESI_* y
   Aynı veriyle: toplam 7,93 M TL = atıl ~2,20 M (kendi deposu 0,99 M dahil) + fazla ~5,73 M.
 - Not: ATIL sayfası "Transfer et" değeri GÖNDEREN birim değeriyle (atıl stok değeri), transfer listesi ALAN il birim değeriyle
   (satın alınmayan tutar) hesaplanır; rakamlar bu yüzden farklı.
+- 30.11 ATIL listesi kartlarla uyumlu: kartlar stoğu yaş basamaklarına böler (bir malzeme hem ATIL hem 3 AY olabilir: 272 kalem
+  3 ay = 105 "3 AY KALDI" + ATIL satırlarının 21-24 ay kısmı). Liste sütunları artık Atıl miktar / Atıl değer / 3 ay kaldı değer /
+  6 ay kaldı değer (yuvarlanmadan; toplam = kart, kuruşu kuruşuna), Durum, "En yeni riskli giriş • gün sayacı". Eski
+  "Riskli miktar/değer" ve "Transfer önerisi" sütunları kaldırıldı. Excel aynı yapı.
