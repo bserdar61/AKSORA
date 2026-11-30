@@ -1,5 +1,5 @@
 Attribute VB_Name = "frmSplash"
-Attribute VB_Base = "0{AC1ED730-0804-4BA6-979F-2A0AB48F28A0}{BF5AC8F7-CCFE-4616-8F95-9140039880C0}"
+Attribute VB_Base = "0{4408201E-4805-45C4-890E-6F8465B92EC2}{680C0294-48BB-4F80-B8B4-24BD93483AFC}"
 Attribute VB_GlobalNameSpace = False
 Attribute VB_Creatable = False
 Attribute VB_PredeclaredId = True
@@ -66,7 +66,7 @@ Public Sub SplashBaslat()
 
     Me.lblAltBaslik.Caption = "Stok ve Verimlilik, AKSORA!"
     Me.lblBar.Width = 1
-    Me.lblDurum.Caption = "Sistem hazýrlanýyor..."
+    Me.lblDurum.Caption = ("Sistem haz" & ChrW$(305) & "rlan" & ChrW$(305) & "yor...")
 
     Me.Repaint
     DoEvents
@@ -120,9 +120,9 @@ Private Sub lblImza_Click()
     Me.lblImza.Caption = "DURDURULUYOR..."
     Me.lblImza.BackColor = RGB(148, 163, 184)
     If AKSORA_ATIL_CALISIYOR Then
-        Me.lblDurum.Caption = "Durduruluyor: çalýþan SAP sorgusu bitince duracak..."
+        Me.lblDurum.Caption = ("Durduruluyor: " & ChrW$(231) & "al" & ChrW$(305) & ChrW$(351) & "an SAP sorgusu bitince duracak...")
     Else
-        Me.lblDurum.Caption = "Durduruluyor: çalýþan il bitince iþlem duracak..."
+        Me.lblDurum.Caption = ("Durduruluyor: " & ChrW$(231) & "al" & ChrW$(305) & ChrW$(351) & "an il bitince i" & ChrW$(351) & "lem duracak...")
     End If
     Me.Repaint
 End Sub
@@ -137,10 +137,10 @@ Private Sub lblAltBaslik_Click()
         Me.Repaint
         AKSORA_ONE_GETIR
     Else
-        Me.lblAltBaslik.Caption = "ARKA PLANDA  •  ÖNE GETÝR"
+        Me.lblAltBaslik.Caption = ("ARKA PLANDA  " & ChrW$(8226) & "  " & ChrW$(214) & "NE GET" & ChrW$(304) & "R")
         Me.lblAltBaslik.BackColor = RGB(21, 128, 61)
-        Me.lblDurum.Caption = "Arka planda çalýþýyor: baþka programlarla çalýþabilirsiniz." & vbLf & _
-            "Ýþ bitince görev çubuðunda AKSORA yanýp söner."
+        Me.lblDurum.Caption = ("Arka planda " & ChrW$(231) & "al" & ChrW$(305) & ChrW$(351) & ChrW$(305) & "yor: ba" & ChrW$(351) & "ka programlarla " & ChrW$(231) & "al" & ChrW$(305) & ChrW$(351) & "abilirsiniz.") & vbLf & _
+            (ChrW$(304) & ChrW$(351) & " bitince g" & ChrW$(246) & "rev " & ChrW$(231) & "ubu" & ChrW$(287) & "unda AKSORA yan" & ChrW$(305) & "p s" & ChrW$(246) & "ner.")
         Me.Repaint
         AKSORA_ARKA_PLANA_AL
     End If

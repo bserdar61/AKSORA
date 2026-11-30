@@ -39,6 +39,7 @@ Private Const MUS As String = "MUSTERI PANEL"
 Private Const MUK As String = "MUSTERI IL SECIM"
 Private Const YAK As String = "YATIRIM IL SECIM"
 Private Const ILCE_KAPAK As String = "ILCE IL SECIM"
+Private Const SEBEKE_KAPAK As String = "SEBEKE IL SECIM"
 Private Const tag As String = "AKSORA_BIRIM_V1"
 Private Const pw As String = ""
 Private Const cw As Double = 1080
@@ -113,6 +114,7 @@ Public mYonlendirme As Boolean
 Private mGorunum As Boolean
 Private Const Y_ETIKET As String = "AKSORA_YATIRIM_V2"
 Private Const I_ETIKET As String = "AKSORA_ILCE_V1"
+Private Const S_ETIKET As String = "AKSORA_SEBEKE_V1"
 Private Const I_GECMIS_GUN As Long = 20
 Private Const I_TF As String = "dd.mm.yyyy hh:nn:ss"
 ' Satinalma kontrolu (ME5A / ME2N) kaydi ve Malzeme Stok birimi sayfasi.
@@ -126,10 +128,10 @@ Private Const I_DEFTER_SURE As Long = 400
 Private mIMal As Object
 Private mIMalKirli As Boolean
 Private mIDefter As Object
-Private mYCalisiyor As Boolean
-Private mYToplu As Boolean
+Public mYCalisiyor As Boolean
+Public mYToplu As Boolean
 Private mYOdak As String
-Private mYSira As String
+Public mYSira As String
 Private Const YT_ILK As Long = 10
 Private Const YH_KALEM_ILK As Long = 23
 Private Const YH_KALEM_ADET As Long = 30
@@ -309,7 +311,7 @@ Public Sub AKSORA_BIRIM_ACILIS()
     Sayfa12.STOK_KARS_FILTRE_TAKIP_DURDUR
     If AKSORA_GIRIS_ACIK Then AKSORA_KAPAK_KILITLE
     Set ws = BIRIM_SAYFA(HUB)
-    If ws.Shapes.Count = 0 Or Val(CStr(ws.Range("BX2").Value2)) < 16 Then BIRIM_CIZ ws, ""
+    If ws.Shapes.Count = 0 Or Val(CStr(ws.Range("BX2").Value2)) < 17 Then BIRIM_CIZ ws, ""
     ws.Visible = xlSheetVisible
     ws.Move Before:=ThisWorkbook.Worksheets(1)
     ws.Select Replace:=True
@@ -346,7 +348,7 @@ Public Function AKSORA_BIRIM_OLAY(ByVal sh As Object) As Boolean
         ADM_GORUNUM sh: AKSORA_BIRIM_OLAY = True: Exit Function
     End If
     On Error Resume Next
-    application.MoveAfterReturn = (sh.Name <> "M_MALZEME_ARA" And sh.Name <> "Y_MALZEME_ARA" And sh.Name <> "I_MALZEME_ARA")
+    application.MoveAfterReturn = (sh.Name <> "M_MALZEME_ARA" And sh.Name <> "Y_MALZEME_ARA" And sh.Name <> "I_MALZEME_ARA" And sh.Name <> "S_MALZEME_ARA")
     On Error GoTo 0
     If AKSORA_MUSTERI_TEMA_SAYFA(sh) Then
         AKSORA_CIKTI_DUGME sh
@@ -355,7 +357,7 @@ Public Function AKSORA_BIRIM_OLAY(ByVal sh As Object) As Boolean
         AKSORA_BIRIM_OLAY = True
         Exit Function
     End If
-    If AKSORA_YATIRIM_SAYFA(sh) Or AKSORA_ILCE_SAYFA(sh) Then
+    If AKSORA_YATIRIM_SAYFA(sh) Or AKSORA_ILCE_SAYFA(sh) Or AKSORA_SEBEKE_SAYFA(sh) Then
         AKSORA_CIKTI_DUGME sh
         AKSORA_YATIRIM_GORUNUM sh
         AKSORA_BIRIM_OLAY = True
@@ -367,7 +369,7 @@ Public Function AKSORA_BIRIM_OLAY(ByVal sh As Object) As Boolean
         Exit Function
     End If
     If Not BIRIM_YENI_SAYFA(CStr(sh.Name)) Then Exit Function
-    If sh.Name = MUK Or sh.Name = YAK Or sh.Name = ILCE_KAPAK Then MUSTERI_KAPAK_GORUNUM sh Else BIRIM_GORUNUM sh
+    If sh.Name = MUK Or sh.Name = YAK Or sh.Name = ILCE_KAPAK Or sh.Name = SEBEKE_KAPAK Then MUSTERI_KAPAK_GORUNUM sh Else BIRIM_GORUNUM sh
     AKSORA_BIRIM_OLAY = True
 End Function
 
@@ -379,7 +381,7 @@ Public Function AKSORA_BIRIM_AKTIF_GORUNUM() As Boolean
         AKSORA_BIRIM_AKTIF_GORUNUM = True
         Exit Function
     End If
-    If AKSORA_YATIRIM_SAYFA(ActiveSheet) Or AKSORA_ILCE_SAYFA(ActiveSheet) Or AKSORA_ATIL_SAYFA(ActiveSheet) Or _
+    If AKSORA_YATIRIM_SAYFA(ActiveSheet) Or AKSORA_ILCE_SAYFA(ActiveSheet) Or AKSORA_SEBEKE_SAYFA(ActiveSheet) Or AKSORA_ATIL_SAYFA(ActiveSheet) Or _
         AKSORA_SATINALMA_SAYFA(ActiveSheet) Or AKSORA_KRITIK_SAYFA(ActiveSheet) Or AKSORA_TRANSFER_SAYFA(ActiveSheet) Or _
         AKSORA_IHTIYAC_SAYFA(ActiveSheet) Or AKSORA_SAPK_SAYFA(ActiveSheet) Then
         AKSORA_YATIRIM_GORUNUM ActiveSheet
@@ -387,12 +389,12 @@ Public Function AKSORA_BIRIM_AKTIF_GORUNUM() As Boolean
         Exit Function
     End If
     If Not BIRIM_YENI_SAYFA(CStr(ActiveSheet.Name)) Then Exit Function
-    If ActiveSheet.Name = MUK Or ActiveSheet.Name = YAK Or ActiveSheet.Name = ILCE_KAPAK Then MUSTERI_KAPAK_GORUNUM ActiveSheet Else BIRIM_GORUNUM ActiveSheet
+    If ActiveSheet.Name = MUK Or ActiveSheet.Name = YAK Or ActiveSheet.Name = ILCE_KAPAK Or ActiveSheet.Name = SEBEKE_KAPAK Then MUSTERI_KAPAK_GORUNUM ActiveSheet Else BIRIM_GORUNUM ActiveSheet
     AKSORA_BIRIM_AKTIF_GORUNUM = True
 End Function
 
 Private Function BIRIM_YENI_SAYFA(ByVal ad As String) As Boolean
-    BIRIM_YENI_SAYFA = (ad = HUB Or ad = yat Or ad = MUS Or ad = MUK Or ad = YAK Or ad = ILCE_KAPAK)
+    BIRIM_YENI_SAYFA = (ad = HUB Or ad = yat Or ad = MUS Or ad = MUK Or ad = YAK Or ad = ILCE_KAPAK Or ad = SEBEKE_KAPAK)
 End Function
 
 Public Sub AKSORA_BIRIM_MALZEME()
@@ -422,6 +424,7 @@ Private Sub BIRIM_MALZEME_ASIL()
     AKSORA_V8_KAPAK_GORUNUM
     AKSORA_BIRIM_KAPAK_GERI
     BIRIM_DIGERLERINI_GIZLE "KAPAK"
+    AKSORA_IH_DONUS_SIFIRLA
 Cikis:
     On Error Resume Next
     mYonlendirme = False
@@ -690,7 +693,7 @@ Hata:
 End Sub
 
 ' Il secim ekrani: yatirim (YAK) ve ilce yonetim (ILCE_KAPAK) ayni KAPAK kopyasini kullanir.
-Private Sub YATIRIM_KAPAK_AC(Optional ByVal ilce As Boolean)
+Public Sub YATIRIM_KAPAK_AC(Optional ByVal ilce As Boolean, Optional ByVal sebeke As Boolean)
     Dim yeniKopya As Boolean
     Dim ws As Worksheet, kaynak As Worksheet, s As Shape, foto As Shape, bant As Shape
     Dim yol As String, ev As Boolean, sc As Boolean, no As Long, metin As String
@@ -698,8 +701,11 @@ Private Sub YATIRIM_KAPAK_AC(Optional ByVal ilce As Boolean)
     If AKSORA_V11_MESGUL Or AKSORA_V13_GECIS Or AKSORA_V13_ACILIS Then Exit Sub
     ev = application.EnableEvents: sc = application.ScreenUpdating
     On Error GoTo Hata
-    ad = IIf(ilce, ILCE_KAPAK, YAK)
-    If ilce Then
+    ad = IIf(sebeke, SEBEKE_KAPAK, IIf(ilce, ILCE_KAPAK, YAK))
+    If sebeke Then
+        yol = AKSORA_GORSEL("AKSORA_SEBEKE_BANT.png")
+        bantVar = (Len(Dir$(yol)) > 0)
+    ElseIf ilce Then
         yol = AKSORA_GORSEL("AKSORA_ILCE_BANT.png")
         bantVar = (Len(Dir$(yol)) > 0)
     Else
@@ -736,7 +742,7 @@ Private Sub YATIRIM_KAPAK_AC(Optional ByVal ilce As Boolean)
                 .OnAction = BIRIM_MAKRO("AKSORA_YATIRIM_IL_SEC")
             End With
         Next i
-        ws.Shapes("AKSORA_V4_ENTER").OnAction = BIRIM_MAKRO(IIf(ilce, "AKSORA_ILCE_GIRIS", "AKSORA_YATIRIM_GIRIS"))
+        ws.Shapes("AKSORA_V4_ENTER").OnAction = BIRIM_MAKRO(IIf(sebeke, "AKSORA_SEBEKE_GIRIS", IIf(ilce, "AKSORA_ILCE_GIRIS", "AKSORA_YATIRIM_GIRIS")))
         AKSORA_BIRIM_KAPAK_GERI ad
         ws.Range("BX2").Value2 = 0
         yeniKopya = False
@@ -758,7 +764,7 @@ Private Sub YATIRIM_KAPAK_AC(Optional ByVal ilce As Boolean)
         bant.Placement = xlFreeFloating: bant.Locked = True
         ws.Range("BX2").Value2 = 7
     End If
-    YATIRIM_SECIM_CIZ ws, ilce
+    YATIRIM_SECIM_CIZ ws, ilce, sebeke
     ws.Protect Password:=pw, DrawingObjects:=True, Contents:=True, Scenarios:=True, UserInterfaceOnly:=True
     ws.EnableSelection = xlNoSelection
     ws.Visible = xlSheetVisible: ws.Select Replace:=True
@@ -810,7 +816,7 @@ End Sub
 Public Sub AKSORA_YATIRIM_IL_SEC()
     Dim ws As Worksheet, ix As Long, keys As Variant, ev As Boolean, metin As String
     If Not (ActiveWorkbook Is ThisWorkbook) Then Exit Sub
-    If ActiveSheet.Name <> YAK And ActiveSheet.Name <> ILCE_KAPAK Then Exit Sub
+    If ActiveSheet.Name <> YAK And ActiveSheet.Name <> ILCE_KAPAK And ActiveSheet.Name <> SEBEKE_KAPAK Then Exit Sub
     ev = application.EnableEvents
     On Error GoTo Hata
     Set ws = ThisWorkbook.Worksheets(ActiveSheet.Name)
@@ -821,7 +827,7 @@ Public Sub AKSORA_YATIRIM_IL_SEC()
     application.ScreenUpdating = False: application.EnableEvents = False
     ws.Unprotect pw
     ws.Range("AZ1").Value2 = keys(ix - 1)
-    YATIRIM_SECIM_CIZ ws, (ws.Name = ILCE_KAPAK)
+    YATIRIM_SECIM_CIZ ws, (ws.Name = ILCE_KAPAK), (ws.Name = SEBEKE_KAPAK)
 Cikis:
     On Error Resume Next
     If Not ws Is Nothing Then
@@ -837,7 +843,7 @@ Hata:
     Resume Cikis
 End Sub
 
-Private Sub YATIRIM_SECIM_CIZ(ByVal ws As Worksheet, Optional ByVal ilce As Boolean)
+Private Sub YATIRIM_SECIM_CIZ(ByVal ws As Worksheet, Optional ByVal ilce As Boolean, Optional ByVal sebeke As Boolean)
     Dim keys As Variant, names As Variant, i As Long, key As String, son As Date
     keys = Array("GIRESUN", "TRABZON", "RIZE", "GUMUSHANE", "ARTVIN")
     names = Array("GÝRESUN", "TRABZON", "RÝZE", "GÜMÜÞHANE", "ARTVÝN")
@@ -845,14 +851,20 @@ Private Sub YATIRIM_SECIM_CIZ(ByVal ws As Worksheet, Optional ByVal ilce As Bool
     ws.Shapes("AKSORA_V4_STATUS").TextFrame2.TextRange.Text = "SEÇÝLÝ ÝL: -"
     On Error Resume Next
     If Len(key) > 0 Then
-        If ilce Then son = AKSORA_ILCE_IL_SON_TARIH(key) Else son = AKSORA_YATIRIM_IL_SON_TARIH(key)
+        If sebeke Then
+            son = AKSORA_SEBEKE_IL_SON_TARIH(key)
+        ElseIf ilce Then
+            son = AKSORA_ILCE_IL_SON_TARIH(key)
+        Else
+            son = AKSORA_YATIRIM_IL_SON_TARIH(key)
+        End If
         If son > 0 Then
             ws.Shapes("AKSORA_V8_TARIH").TextFrame2.TextRange.Text = "Son güncelleme: " & Format$(son, "dd.mm.yyyy hh:nn")
         Else
             ws.Shapes("AKSORA_V8_TARIH").TextFrame2.TextRange.Text = "Son güncelleme: henüz yapýlmadý"
         End If
     Else
-        ws.Shapes("AKSORA_V8_TARIH").TextFrame2.TextRange.Text = IIf(ilce, "Ýlçe Yönetim birimi", "Yatýrým birimi")
+        ws.Shapes("AKSORA_V8_TARIH").TextFrame2.TextRange.Text = IIf(sebeke, "Þebeke birimi", IIf(ilce, "Ýlçe Yönetim birimi", "Yatýrým birimi"))
     End If
     On Error GoTo 0
     For i = 1 To 5
@@ -912,7 +924,7 @@ Private Sub BIRIM_PANEL_AC(ByVal ad As String, ByVal baslik As String)
     application.EnableEvents = False: application.ScreenUpdating = False
     mYonlendirme = True
     Set ws = BIRIM_SAYFA(ad)
-    If ws.Shapes.Count = 0 Or Val(CStr(ws.Range("BX2").Value2)) < 16 Then BIRIM_CIZ ws, baslik
+    If ws.Shapes.Count = 0 Or Val(CStr(ws.Range("BX2").Value2)) < 17 Then BIRIM_CIZ ws, baslik
     ws.Visible = xlSheetVisible
     ws.Select Replace:=True
     BIRIM_DIGERLERINI_GIZLE ad
@@ -930,7 +942,7 @@ End Sub
 
 Private Sub BIRIM_DIGERLERINI_GIZLE(ByVal secilen As String)
     Dim ad As Variant, ws As Worksheet
-    For Each ad In Array(HUB, yat, MUS, MUK, YAK, ILCE_KAPAK, ADM)
+    For Each ad In Array(HUB, yat, MUS, MUK, YAK, ILCE_KAPAK, SEBEKE_KAPAK, ADM)
         If CStr(ad) <> secilen Then
             Set ws = Nothing
             On Error Resume Next
@@ -1056,7 +1068,7 @@ Private Sub BIRIM_CIZ(ByVal ws As Worksheet, ByVal panel As String)
     Loop
     ws.Rows("1:44").RowHeight = 15
     ws.Range("BX1").Value2 = tag
-    ws.Range("BX2").Value2 = 16
+    ws.Range("BX2").Value2 = 17
     ws.Columns("BX").Hidden = True
     ws.ScrollArea = "A1:BH44"
     ws.Tab.Color = RGB(12, 45, 79)
@@ -1091,20 +1103,24 @@ Private Sub BIRIM_CIZ(ByVal ws As Worksheet, ByVal panel As String)
         BIRIM_TEXT ws, "EYEBROW", "HOÞ GELDÝNÝZ", 34, 151, 850, 22, 10, RGB(0, 126, 113), True
         BIRIM_TEXT ws, "BASLIK", "Hangi birim için iþlem yapacaksýnýz?", 34, 183, 1010, 45, 27, RGB(12, 45, 79), True
         BIRIM_TEXT ws, "ALT_BASLIK", "Devam etmek için biriminizi seçin.", 35, 236, 1000, 26, 12, RGB(76, 111, 134), False
-        kw = (cw - 68 - 3 * 18) / 4
+        kw = (cw - 68 - 4 * 12) / 5
         BIRIM_KART ws, "STOK", 34, "01", "Malzeme Stok Birimi", _
             "", "Stok takibi" & vbLf & "Ýller arasý malzeme arama" & vbLf & _
             "Gün bazlý stok karþýlaþtýrma" & vbLf & "Ýl depolarý raporlarý", _
             "Ýþlemlere geç", "AKSORA_BIRIM_MALZEME", RGB(0, 125, 110), True, kw
-        BIRIM_KART ws, "YAT", 34 + (kw + 18), "02", "Yatýrým Birimi", _
+        BIRIM_KART ws, "SEB", 34 + (kw + 12), "02", "Þebeke Birimi", _
+            "", "Malzeme arama, ihtiyaç bul" & vbLf & "CDP ve EPP depo stoklarý" & vbLf & _
+            "Ýlçe depo stoklarý" & vbLf & "Seri numaralý malzeme takibi", _
+            "Ýþlemlere geç", "AKSORA_BIRIM_SEBEKE", RGB(217, 119, 6), True, kw
+        BIRIM_KART ws, "YAT", 34 + 2 * (kw + 12), "03", "Yatýrým Birimi", _
             "", "Hakediþ" & vbLf & "Teminat takibi" & vbLf & _
             "Yüklenici stok takibi" & vbLf & "Yatýrým depo takibi", _
             "Ýþlemlere geç", "AKSORA_BIRIM_YATIRIM", RGB(20, 103, 173), True, kw
-        BIRIM_KART ws, "MUS", 34 + 2 * (kw + 18), "03", "Müþteri Birimi", _
+        BIRIM_KART ws, "MUS", 34 + 3 * (kw + 12), "04", "Müþteri Birimi", _
             "", "Seri numaralý malzeme takibi" & vbLf & "Ýlçe stok kontrolleri" & vbLf & _
             "Yüklenici stok kontrolleri" & vbLf & "Müþteri depo takibi", _
             "Ýþlemlere geç", "AKSORA_BIRIM_MUSTERI", RGB(32, 133, 158), True, kw
-        BIRIM_KART ws, "ILC", 34 + 3 * (kw + 18), "04", "Ýlçe Yönetim Birimi", _
+        BIRIM_KART ws, "ILC", 34 + 4 * (kw + 12), "05", "Ýlçe Yönetim Birimi", _
             "", "Ýlçe depo stoklarý" & vbLf & "Ýlçeler arasý malzeme arama" & vbLf & _
             "Demontaj malzeme kontrolü" & vbLf & "ÝSG zimmet kontrolü", _
             "Ýþlemlere geç", "AKSORA_BIRIM_ILCE", RGB(79, 70, 160), True, kw
@@ -1139,8 +1155,8 @@ Private Sub BIRIM_KART(ByVal ws As Worksheet, ByVal ad As String, ByVal x As Dou
     s.OnAction = BIRIM_MAKRO(makro)
     BIRIM_RECT ws, ad & "_VURGU", x + 18, 315, 4, 33, renk, -1, 1
     BIRIM_TEXT ws, ad & "_NO", numara, x + 35, 315, 60, 31, 19, renk, True
-    BIRIM_TEXT ws, ad & "_BASLIK", baslik, x + 21, 367, kw - 38, 31, IIf(kw < 300, 16, 18), RGB(12, 45, 79), True
-    BIRIM_TEXT ws, ad & "_DETAY", detay, x + 21, 407, kw - 38, 66, 10, RGB(55, 99, 125), False
+    BIRIM_TEXT ws, ad & "_BASLIK", baslik, x + 21, 367, kw - 38, 31, IIf(kw < 220, 14, IIf(kw < 300, 16, 18)), RGB(12, 45, 79), True
+    BIRIM_TEXT ws, ad & "_DETAY", detay, x + 21, 407, kw - 38, 66, IIf(kw < 220, 9, 10), RGB(55, 99, 125), False
     With ws.Shapes("BIRIM_" & ad & "_DETAY").TextFrame2
         .VerticalAnchor = msoAnchorTop
         .TextRange.ParagraphFormat.SpaceAfter = 3
@@ -1228,7 +1244,7 @@ Private Function Y_ADLAR() As Variant
         "Y_CDP_YÜKLENÝCÝ_STOK", "Y_CDP_YÜKLENÝCÝ_RAPOR", "Y_EPP_YÜKLENÝCÝ_STOK", "Y_EPP_YÜKLENÝCÝ_RAPOR")
 End Function
 
-Private Function Y_BASLIK(ByVal ad As String) As String
+Public Function Y_BASLIK(ByVal ad As String) As String
     Select Case ad
         Case "Y_ANA PANEL": Y_BASLIK = "ANA PANEL"
         Case "Y_MALZEME_ARA": Y_BASLIK = "MALZEME ARAMA"
@@ -1236,6 +1252,16 @@ Private Function Y_BASLIK(ByVal ad As String) As String
         Case "Y_TEMÝNAT": Y_BASLIK = "TEMÝNAT TAKÝBÝ"
         Case "I_BÝRLEÞÝK_STOK": Y_BASLIK = "CDP + EPP ÝLÇELER BÝRLEÞÝK STOK"
         Case "I_BÝRLEÞÝK_RAPOR": Y_BASLIK = "CDP + EPP ÝLÇELER BÝRLEÞÝK RAPORU"
+        Case "S_ANA PANEL": Y_BASLIK = "ANA PANEL"
+        Case "S_MALZEME_ARA": Y_BASLIK = "MALZEME ARAMA"
+        Case "S_CDP_STOK": Y_BASLIK = "ÞEBEKE CDP DEPO STOKLARI"
+        Case "S_CDP_RAPOR": Y_BASLIK = "ÞEBEKE CDP DEPO RAPORU"
+        Case "S_EPP_STOK": Y_BASLIK = "ÞEBEKE EPP DEPO STOKLARI"
+        Case "S_EPP_RAPOR": Y_BASLIK = "ÞEBEKE EPP DEPO RAPORU"
+        Case "S_BÝRLEÞÝK_STOK": Y_BASLIK = "ÞEBEKE CDP + EPP BÝRLEÞÝK STOK"
+        Case "S_BÝRLEÞÝK_RAPOR": Y_BASLIK = "ÞEBEKE CDP + EPP BÝRLEÞÝK RAPORU"
+        Case "S_ÝLÇE_STOK": Y_BASLIK = "ÞEBEKE ÝLÇE DEPO STOKLARI"
+        Case "S_ÝLÇE_RAPOR": Y_BASLIK = "ÞEBEKE ÝLÇE DEPO RAPORU"
         Case Else: Y_BASLIK = Replace(Replace(Mid$(ad, 3), "_", " "), "RAPOR", "RAPORU")
     End Select
 End Function
@@ -1314,7 +1340,7 @@ Private Function Y_KUTU(ByVal ws As Worksheet, ByVal ad As String, ByVal x As Do
     Set Y_KUTU = s
 End Function
 
-Private Sub Y_BAGLA(ByVal s As Shape, ByVal hedef As String)
+Public Sub Y_BAGLA(ByVal s As Shape, ByVal hedef As String)
     If s Is Nothing Then Exit Sub
     If Len(hedef) > 0 Then
         s.AlternativeText = hedef
@@ -1325,12 +1351,18 @@ Private Sub Y_BAGLA(ByVal s As Shape, ByVal hedef As String)
 End Sub
 
 ' Eksik Y_ sayfalari musteri sayfalarindan kopyalanarak kurulur (veri tasinmaz).
-Private Sub Y_KUR(Optional ByVal ilce As Boolean)
+Public Sub Y_KUR(Optional ByVal ilce As Boolean, Optional ByVal sebeke As Boolean)
     Dim adlar As Variant, i As Long, ws As Worksheet, kaynak As Worksheet, gor As XlSheetVisibility, etk As String, tur As String
     Dim da As Boolean, kad As String, adim As String, no As Long, metin As String, yeniAd As String
     Dim onceki As Collection, sh As Object, varmi As Boolean
     Dim duzen As Variant
-    If ilce Then adlar = I_ADLAR(): etk = I_ETIKET Else adlar = Y_ADLAR(): etk = Y_ETIKET
+    If sebeke Then
+        adlar = S_ADLAR(): etk = S_ETIKET
+    ElseIf ilce Then
+        adlar = I_ADLAR(): etk = I_ETIKET
+    Else
+        adlar = Y_ADLAR(): etk = Y_ETIKET
+    End If
     da = application.DisplayAlerts: application.DisplayAlerts = False
     On Error GoTo Hata
     For i = 0 To UBound(adlar)
@@ -1349,7 +1381,13 @@ Private Sub Y_KUR(Optional ByVal ilce As Boolean)
             End If
         End If
         If ws Is Nothing Then
-            If ilce Then tur = I_TUR(CStr(adlar(i))) Else tur = Y_TUR(CStr(adlar(i)))
+            If sebeke Then
+                tur = S_TUR(CStr(adlar(i)))
+            ElseIf ilce Then
+                tur = I_TUR(CStr(adlar(i)))
+            Else
+                tur = Y_TUR(CStr(adlar(i)))
+            End If
             If tur = "BOS" Then tur = "RAPOR"
             Select Case tur
                 Case "PANEL": kad = "M_ANA PANEL"
@@ -1388,7 +1426,9 @@ Private Sub Y_KUR(Optional ByVal ilce As Boolean)
             ws.Range("BX1:BX40").ClearContents
             ws.Range("BX8").Value2 = duzen
             adim = CStr(adlar(i)) & " / içerik"
-            If ilce Then
+            If sebeke Then
+                S_TEMIZLE ws
+            ElseIf ilce Then
                 I_TEMIZLE ws
             Else
                 Select Case Y_TUR(ws.Name)
@@ -1460,7 +1500,7 @@ Private Sub Y_PANEL_TEMIZLE(ByVal ws As Worksheet)
     Next i
 End Sub
 
-Private Sub Y_STOK_TEMIZLE(ByVal ws As Worksheet)
+Public Sub Y_STOK_TEMIZLE(ByVal ws As Worksheet)
     Dim son As Long, s As Shape, i As Long
     If ws.FilterMode Then ws.ShowAllData
     ws.AutoFilterMode = False
@@ -1492,7 +1532,7 @@ Private Sub Y_STOK_TEMIZLE(ByVal ws As Worksheet)
     Y_BAGLA Y_SEKIL(ws, "SAP_STOK_GUNCELLE_BTN"), ""
 End Sub
 
-Private Sub Y_RAPOR_TEMIZLE(ByVal ws As Worksheet)
+Public Sub Y_RAPOR_TEMIZLE(ByVal ws As Worksheet)
     Dim son As Long, s As Shape, i As Long, ad As String, co As ChartObject
     son = application.Max(60, AKSORA_SON_SATIR(ws, 1) + 5)
     ws.Range("A9:E" & son).Clear
@@ -1620,7 +1660,7 @@ Private Sub Y_IL_UYGULA(ByVal kod As String)
 End Sub
 
 ' Panel bandi: AKSORA_YATIRIM_PANEL_BANTLARI.png varsa o kullanilir (5 il, musteri bandiyla ayni duzen).
-Private Sub Y_BANNER(ByVal ws As Worksheet, ByVal kod As String, Optional ByVal dosya As String = "AKSORA_YATIRIM_PANEL_BANTLARI.png")
+Public Sub Y_BANNER(ByVal ws As Worksheet, ByVal kod As String, Optional ByVal dosya As String = "AKSORA_YATIRIM_PANEL_BANTLARI.png")
     Dim yol As String, eski As Shape, s As Shape, h As Double, bolum As Long, sinirlar As Variant
     yol = AKSORA_GORSEL(dosya)
     If Len(Dir$(yol)) = 0 Then yol = AKSORA_GORSEL("AKSORA_MUSTERI_PANEL_BANTLARI.png")
@@ -1666,7 +1706,7 @@ Public Sub AKSORA_YATIRIM_GORUNUM(ByVal ws As Worksheet)
         .DisplayWorkbookTabs = True: .DisplayGridlines = False: .DisplayHeadings = False
         .DisplayHorizontalScrollBar = False: .DisplayVerticalScrollBar = True
         z = (.UsableWidth - 8) / gen * 100
-        If (ws.Name = "Y_ANA PANEL" Or ws.Name = "I_ANA PANEL") And alt > 0 Then z = application.Min(z, (.UsableHeight - 8) / alt * 100)
+        If (ws.Name = "Y_ANA PANEL" Or ws.Name = "I_ANA PANEL" Or ws.Name = "S_ANA PANEL") And alt > 0 Then z = application.Min(z, (.UsableHeight - 8) / alt * 100)
         z = application.Max(10, application.Min(400, Fix(z)))
         If .Zoom <> z Then .Zoom = z
         .ScrollRow = 1: .ScrollColumn = 1
@@ -1784,6 +1824,8 @@ End Function
 
 Private Function Y_DEPO_UYGUN(ByVal depo As String, ByVal i As Long, ByVal il As String) As Boolean
     depo = UCase$(Trim$(depo))
+    ' 7 / 8: sebeke birimi CDP / EPP depolari (malzeme biriminin stok sayfalariyla ayni depo kurali).
+    If i >= 7 Then Y_DEPO_UYGUN = AKSORA_IL_DEPO_GECERLI(depo, "NORMAL", il): Exit Function
     ' 5 / 6: ilce yonetim birimi (CDP / EPP ilce depolari K001-K999).
     If i >= 5 Then Y_DEPO_UYGUN = I_DEPO_UYGUN(depo): Exit Function
     If i <= 2 Then
@@ -1796,7 +1838,7 @@ Private Function Y_DEPO_UYGUN(ByVal depo As String, ByVal i As Long, ByVal il As
 End Function
 
 ' MB52 PANEL duzeni (12 sutun) -> musteri stok duzeni (14 sutun), depo ve malzemeye gore sirali.
-Private Function Y_DONUSTUR(ByVal v As Variant, ByVal il As String, ByVal i As Long) As Variant
+Public Function Y_DONUSTUR(ByVal v As Variant, ByVal il As String, ByVal i As Long) As Variant
     Dim tesis As String, r As Long, n As Long, k As Long, idx() As Long, anahtar() As String
     Dim sonuc() As Variant, miktar As Double, deger As Double
     tesis = AKSORA_IL_TESIS(il, IIf(i Mod 2 = 1, "CDP", "EPP"))
@@ -1892,7 +1934,7 @@ Public Function AKSORA_YATIRIM_IL_SON_TARIH(ByVal il As String) As Date
 End Function
 
 '---------- Stok ve rapor sayfalari ----------
-Private Sub Y_KORU(ByVal ws As Worksheet)
+Public Sub Y_KORU(ByVal ws As Worksheet)
     ws.Protect Password:="", DrawingObjects:=True, Contents:=True, UserInterfaceOnly:=True, AllowFiltering:=True
 End Sub
 
@@ -1918,7 +1960,7 @@ Private Function Y_BOS_SATIR_AT(ByVal a As Variant) As Variant
     Y_BOS_SATIR_AT = s
 End Function
 
-Private Sub Y_STOK_YAZ(ByVal ws As Worksheet, ByVal a As Variant, ByVal il As String, ByVal tarih As Variant)
+Public Sub Y_STOK_YAZ(ByVal ws As Worksheet, ByVal a As Variant, ByVal il As String, ByVal tarih As Variant)
     Dim son As Long, n As Long
     ' Malzeme kodu ve deposu bos satirlar atilir (A-Z siralamada tablonun basina dusuyordu).
     a = Y_BOS_SATIR_AT(a)
@@ -1979,7 +2021,11 @@ Private Sub Y_STOK_YENIDEN(ByVal ws As Worksheet, ByVal il As String)
     Y_FILIGRAN r
     On Error GoTo 0
     Y_BAGLA Y_SEKIL(r, "btnAnaPanelDon"), "Y_ANA PANEL"
-    If Left$(ws.Name, 2) = "I_" Then I_BAGLA ws: I_BAGLA r
+    If Left$(ws.Name, 2) = "I_" Then
+        I_BAGLA ws: I_BAGLA r
+    ElseIf Left$(ws.Name, 2) = "S_" Then
+        S_BAGLA ws: S_BAGLA r
+    End If
     Y_KORU r
 End Sub
 
@@ -2014,7 +2060,7 @@ End Sub
 
 ' Guncelleme basinda (tek il ve butun iller): ana panel ekrana gelir, kartlar mavi
 ' "Güncelleniyor...", serit acik sari (musteri ana paneli temasi). Islem panelden izlenir.
-Private Sub Y_CANLI_BASLAT(ByVal sayfa As String, ByVal metin As String)
+Public Sub Y_CANLI_BASLAT(ByVal sayfa As String, ByVal metin As String)
     Dim ws As Worksheet, k As Variant
     On Error Resume Next
     Set ws = ThisWorkbook.Worksheets(sayfa)
@@ -2156,7 +2202,7 @@ Private Sub Y_OZET(ByVal sh As Worksheet, ByVal d As Object, ByRef satir As Long
 End Sub
 
 ' Kart durumu guncelleme gunune gore: ayni gun GUNCEL; gun degisince (23:59 sonrasi) kac gundur guncellenmedigi.
-Private Sub Y_KART_TARIH(ByVal ws As Worksheet, ByVal k As String, ByVal tarih As Date)
+Public Sub Y_KART_TARIH(ByVal ws As Worksheet, ByVal k As String, ByVal tarih As Date)
     Dim gun As Long
     gun = DateDiff("d", DateValue(tarih), Date)
     If gun <= 0 Then
@@ -2168,7 +2214,7 @@ Private Sub Y_KART_TARIH(ByVal ws As Worksheet, ByVal k As String, ByVal tarih A
     End If
 End Sub
 
-Private Sub Y_KART_DURUM(ByVal ws As Worksheet, ByVal k As String, ByVal metin As String, ByVal renk As Long, ByVal koyu As Long)
+Public Sub Y_KART_DURUM(ByVal ws As Worksheet, ByVal k As String, ByVal metin As String, ByVal renk As Long, ByVal koyu As Long)
     Dim s As Shape
     Set s = Y_SEKIL(ws, "AKSORA15_KART_DEGER_" & k & "0")
     If Not s Is Nothing Then
@@ -2186,7 +2232,7 @@ Private Sub Y_KART_DURUM(ByVal ws As Worksheet, ByVal k As String, ByVal metin A
     End If
 End Sub
 
-Private Function Y_TL(ByVal x As Double) As String
+Public Function Y_TL(ByVal x As Double) As String
     Y_TL = AKSORA_SAYI_METNI(x, "#,##0.00") & " TL"
 End Function
 
@@ -2229,7 +2275,7 @@ Private Function Y_SERIT_SAG(ByVal ws As Worksheet, ByVal s As Shape) As Double
     If b.Left > s.Left And b.Left < s.Left + s.Width And b.top < s.top + s.Height And b.top + b.Height > s.top Then Y_SERIT_SAG = b.Left
 End Function
 
-Private Sub Y_SERIT(ByVal metin As String, ByVal durum As Long, Optional ByVal sayfa As String = "Y_ANA PANEL")
+Public Sub Y_SERIT(ByVal metin As String, ByVal durum As Long, Optional ByVal sayfa As String = "Y_ANA PANEL")
     Dim ws As Worksheet, s As Shape, korumali As Boolean, pT As Double, gen As Double, ust As Double
     On Error Resume Next
     Set ws = ThisWorkbook.Worksheets(sayfa)
@@ -2256,7 +2302,7 @@ Private Sub Y_SERIT(ByVal metin As String, ByVal durum As Long, Optional ByVal s
 End Sub
 
 ' Guncelleme bitince ana panel ekrana getirilir.
-Private Sub Y_PANEL_GOSTER(Optional ByVal ad As String = "Y_ANA PANEL")
+Public Sub Y_PANEL_GOSTER(Optional ByVal ad As String = "Y_ANA PANEL")
     Dim ws As Worksheet, ev As Boolean
     If AKSORA_ADMIN_TOPLU Then Exit Sub
     On Error Resume Next
@@ -2304,18 +2350,24 @@ Public Sub AKSORA_YATIRIM_ODAK()
     On Error Resume Next
     If Not (ActiveWorkbook Is ThisWorkbook) Then Exit Sub
     If ActiveSheet.Name = ad Then Exit Sub
-    If Not (AKSORA_YATIRIM_SAYFA(ActiveSheet) Or AKSORA_ILCE_SAYFA(ActiveSheet)) Then Exit Sub
+    If Not (AKSORA_YATIRIM_SAYFA(ActiveSheet) Or AKSORA_ILCE_SAYFA(ActiveSheet) Or AKSORA_SEBEKE_SAYFA(ActiveSheet)) Then Exit Sub
     Y_SAYFA_SEC ThisWorkbook.Worksheets(ad)
     On Error GoTo 0
 End Sub
 
 ' Sekmeler: Ana panel, Teminat, Hakedis, Malzeme arama, ardindan stok/rapor ciftleri.
-Private Sub Y_SEKME_SIRASI(Optional ByVal ilce As Boolean)
+Public Sub Y_SEKME_SIRASI(Optional ByVal ilce As Boolean, Optional ByVal sebeke As Boolean)
     Dim adlar As Variant, i As Long, onceki As Worksheet, ws As Worksheet
-    If ilce Then adlar = I_ADLAR() Else adlar = Y_ADLAR()
+    If sebeke Then
+        adlar = S_ADLAR()
+    ElseIf ilce Then
+        adlar = I_ADLAR()
+    Else
+        adlar = Y_ADLAR()
+    End If
     For i = 1 To UBound(adlar)
-        Set onceki = ThisWorkbook.Worksheets(CStr(adlar(i - 1)))
-        Set ws = ThisWorkbook.Worksheets(CStr(adlar(i)))
+        Set onceki = AKSORA_SAYFA(CStr(adlar(i - 1)))
+        Set ws = AKSORA_SAYFA(CStr(adlar(i)))
         If ws.Index <> onceki.Index + 1 Then ws.Move After:=onceki
     Next i
 End Sub
@@ -2483,7 +2535,7 @@ Private Sub Y_PANEL_YENILE()
 End Sub
 
 '---------- Malzeme arama (yalniz yatirim verisi) ----------
-Private Sub Y_ARAMA_TEMIZLE(ByVal ws As Worksheet)
+Public Sub Y_ARAMA_TEMIZLE(ByVal ws As Worksheet)
     Dim son As Long, s As Shape
     If ws.FilterMode Then ws.ShowAllData
     ws.AutoFilterMode = False
@@ -2535,7 +2587,7 @@ Private Sub Y_ARAMA_TARIH(Optional ByVal ilce As Boolean)
     On Error GoTo 0
 End Sub
 
-Private Sub Y_TOPLU_DURUM(ByVal metin As String, Optional ByVal sayfa As String = "Y_MALZEME_ARA")
+Public Sub Y_TOPLU_DURUM(ByVal metin As String, Optional ByVal sayfa As String = "Y_MALZEME_ARA")
     Dim ws As Worksheet, s As Shape, korumali As Boolean
     On Error Resume Next
     Set ws = ThisWorkbook.Worksheets(sayfa)
@@ -4341,7 +4393,7 @@ Public Function I_SAYI(ByVal v As Variant) As Double
 End Function
 
 ' Kayittaki bir uretim yerinin satirlari (tek sistem guncellenince digeri korunur).
-Private Function I_SISTEM_SATIRLARI(ByVal v As Variant, ByVal tesis As String) As Variant
+Public Function I_SISTEM_SATIRLARI(ByVal v As Variant, ByVal tesis As String) As Variant
     Dim r As Long, c As Long, n As Long, s() As Variant
     If Not IsArray(v) Then Exit Function
     For r = 1 To UBound(v, 1)
@@ -4360,7 +4412,7 @@ Private Function I_SISTEM_SATIRLARI(ByVal v As Variant, ByVal tesis As String) A
 End Function
 
 ' CDP ve EPP satirlari tek listede: depo, uretim yeri, malzeme sirasiyla.
-Private Function I_BIRLESTIR(ByVal a As Variant, ByVal b As Variant) As Variant
+Public Function I_BIRLESTIR(ByVal a As Variant, ByVal b As Variant) As Variant
     Dim na As Long, nb As Long, n As Long, k() As String, idx() As Long, r As Long, c As Long, j As Long, s() As Variant
     If IsArray(a) Then na = UBound(a, 1)
     If IsArray(b) Then nb = UBound(b, 1)
@@ -4643,7 +4695,7 @@ Hata:
 End Sub
 
 '---------- Ana panel ----------
-Private Sub I_OZET(ByVal sh As Worksheet, ByVal tesis As String, ByVal d As Object, ByRef satir As Long, ByRef deger As Double, ByRef tarih As Date)
+Public Sub I_OZET(ByVal sh As Worksheet, ByVal tesis As String, ByVal d As Object, ByRef satir As Long, ByRef deger As Double, ByRef tarih As Date)
     Dim son As Long, v As Variant, r As Long, t As Variant
     t = sh.Range("C2").Value
     If Not IsError(t) Then
@@ -6914,7 +6966,7 @@ End Sub
 ' Iki tarih arasi demontaj eksikleri: ilce STOK/DEMONTAJ ekraniyla birebir ayni kural (nakil + ikame dahil), yalniz kritik malzemeler
 ' (trafo, pano, armatur, kablo, direk, hucre). Grup: depo + uretim yeri + malzeme.
 ' Donus: Collection of Array(depo, ilce, malzeme, tanim, kategori, kullanilan, girilen, eksik, birim, eksik TL, durum, uretim yeri)
-Private Function I_DEM_EKSIK(ByVal il As String, ByVal eskiT As String, ByVal yeniT As String, Optional ByVal ikameDahil As Boolean) As Collection
+Public Function I_DEM_EKSIK(ByVal il As String, ByVal eskiT As String, ByVal yeniT As String, Optional ByVal ikameDahil As Boolean) As Collection
     Dim dE As Object, dY As Object, anahtar As Object, grup As Object, bilgi As Object, disi As Object, isgL As Object
     Dim depolar As Object, k As Variant, x As Variant, p() As String, gk As String, g As Variant, t As Variant
     Dim mEs As Double, mYe As Double, vEs As Double, i As Long, eksik As Double, b As Variant, ad As String
@@ -6982,98 +7034,6 @@ Private Function I_DEM_EKSIK(ByVal il As String, ByVal eskiT As String, ByVal ye
     Next k
 End Function
 
-' STOK / DEMONTAJ KONTROLU ekranindaki iki tarih icin demontaj eksikleri: her ilce ayri Excel (ilce adiyla)
-' ve tum ilceler tek dosya; masaustunde tek klasore kaydedilir (mail ile gonderilmeye hazir).
-Public Sub AKSORA_ILCE_DEMONTAJ_AKTAR()
-    Dim ws As Worksheet, il As String, eskiT As String, yeniT As String, liste As Collection, ac As Boolean, ev As Boolean
-    Dim gruplar As Object, k As Variant, c As Collection, x As Variant, veri() As Variant, i As Long, j As Long, n As Long
-    Dim klasor As String, ust As String, ok As Long, Hata As String, toplam As Double, no As Long, metin As String
-    Dim bas As Variant, gen As Variant, bicim As Variant, hiza As Variant, sonuc As String, sira As Long, kodlar() As String, t As String
-    On Error GoTo Hata
-    Set ws = AKSORA_SAYFA("I_STOK_KARÞILAÞTIRMA")
-    il = UCase$(Trim$(CStr(ws.Range("BX22").Value2)))
-    eskiT = Trim$(CStr(ws.Range("B6").Value2)): yeniT = Trim$(CStr(ws.Range("I6").Value2))
-    If Len(il) = 0 Or Len(eskiT) = 0 Or Len(yeniT) = 0 Or eskiT = yeniT Then
-        MsgBox "Karþýlaþtýrma için iki farklý tarih seçiniz (en az iki farklý günde ilçe stok güncellemesi gerekir).", vbInformation, "AKSORA"
-        Exit Sub
-    End If
-    ac = AKSORA_BEKLE_AC("AKSORA  |  DEMONTAJ EKSÝKLERÝ", Y_IL_ADI(il) & "  •  demontaj eksikleri hesaplanýyor...", 0.05)
-    ev = application.EnableEvents
-    application.EnableEvents = False: application.ScreenUpdating = False
-    Set liste = I_DEM_EKSIK(il, eskiT, yeniT, True)
-    If liste.Count = 0 Then
-        application.EnableEvents = ev: application.ScreenUpdating = True
-        If ac Then AKSORA_BEKLE_KAPAT
-        MsgBox "Seçilen tarihler arasýnda (" & eskiT & " - " & yeniT & ") demontaj giriþi eksik ya da farklý kesit / tür yerine girilmiþ kritik malzeme yok.", vbInformation, "AKSORA"
-        Exit Sub
-    End If
-    Set gruplar = CreateObject("Scripting.Dictionary"): gruplar.CompareMode = vbTextCompare
-    For Each x In liste
-        If Not gruplar.Exists(x(0)) Then gruplar.Add x(0), New Collection
-        gruplar(x(0)).Add x
-        toplam = toplam + x(9)
-    Next x
-    klasor = AKSORA_MASAUSTU() & application.PathSeparator & _
-        AKSORA_DOSYA_ADI("AKSORA - " & Y_IL_ADI(il) & " - Demontaj Eksikleri - " & Left$(yeniT, 10))
-    If Not AKSORA_KLASOR_HAZIRLA(klasor) Then Err.Raise vbObjectError + 9701, , "Klasör oluþturulamadý: " & klasor
-    bas = Array("Depo", "Ýlçe", "Malzeme", "Malzeme kýsa metni", "Kategori", "Kullanýlan (azalan)", "Demontajý girilen", _
-        "Eksik", "Birim", "Eksik deðer (TL)", "Durum", "Açýklama")
-    gen = Array(8, 18, 13, 44, 11, 12, 12, 10, 8, 14, 13, 30)
-    bicim = Array("@", "@", "0", "@", "@", "General", "General", "General", "@", "#,##0.00 ""TL""", "@", "@")
-    hiza = Array(xlCenter, xlLeft, xlCenter, xlLeft, xlCenter, xlRight, xlRight, xlRight, xlCenter, xlRight, xlCenter, xlLeft)
-    ReDim kodlar(1 To gruplar.Count)
-    For Each k In gruplar.keys
-        n = n + 1: kodlar(n) = CStr(k)
-    Next k
-    For i = 1 To n - 1
-        For j = i + 1 To n
-            If kodlar(j) < kodlar(i) Then t = kodlar(i): kodlar(i) = kodlar(j): kodlar(j) = t
-        Next j
-    Next i
-    ' her ilce ayri dosya; sonra tum ilceler
-    For sira = 1 To n + 1
-        If sira <= n Then Set c = gruplar(kodlar(sira)) Else Set c = liste
-        ReDim veri(1 To c.Count, 1 To 12)
-        i = 0
-        For Each x In c
-            i = i + 1
-            veri(i, 1) = x(0): veri(i, 2) = x(1): veri(i, 3) = x(2): veri(i, 4) = x(3): veri(i, 5) = x(4)
-            veri(i, 6) = Round(x(5), 3): veri(i, 7) = Round(x(6), 3): veri(i, 8) = Round(x(7), 3)
-            veri(i, 9) = x(8): veri(i, 10) = x(9): veri(i, 11) = x(10)
-            If UBound(x) >= 12 Then veri(i, 12) = x(12)
-        Next x
-        If sira <= n Then
-            t = c(1)(1)
-            AKSORA_BEKLE_ILERLE 0.1 + 0.85 * (sira - 1) / (n + 1), sira & " / " & n & "  •  " & t
-            ust = "DEMONTAJ GÝRÝÞÝ YAPILMAYAN MALZEMELER  |  " & Y_IL_ADI(il) & "  |  " & t & " (" & kodlar(sira) & ")  |  " & eskiT & "  -  " & yeniT
-            sonuc = AKSORA_EXCEL_TABLO(bas, veri, c.Count, gen, bicim, hiza, ust, "Kritik: trafo, pano, armatür, kablo, direk, hücre", _
-                t, klasor & application.PathSeparator & AKSORA_DOSYA_ADI(t) & ".xlsx", True, Array(4, 3, 1))
-        Else
-            AKSORA_BEKLE_ILERLE 0.96, "Tüm ilçeler tek dosya..."
-            ust = "DEMONTAJ GÝRÝÞÝ YAPILMAYAN MALZEMELER  |  " & Y_IL_ADI(il) & "  |  Tüm ilçeler  |  " & eskiT & "  -  " & yeniT
-            sonuc = AKSORA_EXCEL_TABLO(bas, veri, c.Count, gen, bicim, hiza, ust, "Toplam eksik deðer: " & Y_TL(toplam), _
-                "Tüm ilçeler", klasor & application.PathSeparator & "00 - Tüm Ýlçeler.xlsx", True, Array(2, 4, 3))
-        End If
-        If Len(sonuc) > 0 Then ok = ok + 1 Else Hata = Hata & vbCrLf & IIf(sira <= n, t, "Tüm Ýlçeler")
-        ThisWorkbook.Activate: ws.Activate
-    Next sira
-    application.EnableEvents = ev: application.ScreenUpdating = True
-    If ac Then AKSORA_BEKLE_KAPAT
-    MsgBox n & " ilçe için demontaj eksikleri Excel'e aktarýldý (" & liste.Count & " kalem, " & Y_TL(toplam) & ")." & vbCrLf & _
-        "Ayrýca tüm ilçeler tek dosyada: 00 - Tüm Ýlçeler." & _
-        IIf(Len(Hata) > 0, vbCrLf & vbCrLf & "Kaydedilemeyenler:" & Hata, "") & vbCrLf & vbCrLf & "Klasör: " & klasor, _
-        IIf(Len(Hata) > 0, vbExclamation, vbInformation), "AKSORA  |  DEMONTAJ EKSÝKLERÝ"
-    If ok > 0 Then AKSORA_KLASOR_AC klasor
-    Exit Sub
-Hata:
-    no = Err.Number: metin = Err.Description
-    On Error Resume Next
-    ThisWorkbook.Activate: ws.Activate
-    application.EnableEvents = True: application.ScreenUpdating = True
-    If ac Then AKSORA_BEKLE_KAPAT
-    On Error GoTo 0
-    MsgBox "Demontaj eksikleri aktarýlamadý." & vbCrLf & vbCrLf & metin & " (" & no & ")", vbExclamation, "AKSORA"
-End Sub
 Public Sub AKSORA_ILCE_KF_EKSIK(): I_KARS_FILTRE "EKSIK": End Sub
 
 ' Depo kodlari artan sirada (sozluk yeniden kurulur).
@@ -7514,7 +7474,7 @@ End Sub
 
 ' Yonetici girisi: sifre kutusu (Windows), yazilan sifre yildizla gizlenir.
 '' Birim girisi: birimin kendi sifresi ya da yonetici (mudur) sifresi. Dogru giris bu oturumda hatirlanir.
-Private Function BIRIM_SIFRE_KONTROL(ByVal birim As String, ByVal ad As String) As Boolean
+Public Function BIRIM_SIFRE_KONTROL(ByVal birim As String, ByVal ad As String) As Boolean
     Dim s As String, dogru As String
     If Not BIRIM_SIFRE_AKTIF Then BIRIM_SIFRE_KONTROL = True: Exit Function
     If mAdmOturum Or InStr(mBirimAcik, "|" & birim & "|") > 0 Then BIRIM_SIFRE_KONTROL = True: Exit Function

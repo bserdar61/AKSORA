@@ -20,11 +20,11 @@ End Function
 Private Function M_STOK(ByVal ad As String) As Boolean
     M_STOK = (ad = "M_CDP_STOK" Or ad = "M_ÝLÇE_STOK" Or ad = "M_YÜKLENÝCÝ_STOK")
     ' Yatirim birimi stok sayfalari ayni tasarim ve filtre sistemini kullanir.
-    If (Left$(ad, 2) = "Y_" Or Left$(ad, 2) = "I_") And Right$(ad, 5) = "_STOK" Then M_STOK = True
+    If (Left$(ad, 2) = "Y_" Or Left$(ad, 2) = "I_" Or Left$(ad, 2) = "S_") And Right$(ad, 5) = "_STOK" Then M_STOK = True
 End Function
 
 Private Function M_ARAMA(ByVal ad As String) As Boolean
-    M_ARAMA = (ad = "M_MALZEME_ARA" Or ad = "Y_MALZEME_ARA" Or ad = "I_MALZEME_ARA")
+    M_ARAMA = (ad = "M_MALZEME_ARA" Or ad = "Y_MALZEME_ARA" Or ad = "I_MALZEME_ARA" Or ad = "S_MALZEME_ARA")
 End Function
 
 ' Rapor sayfasinin kaynak stok sayfasi (musteri ve yatirim).
@@ -34,7 +34,7 @@ Private Function M_RAPOR_KAYNAK(ByVal ad As String) As Worksheet
         Case "M_ÝLÇE_RAPOR": Set M_RAPOR_KAYNAK = AKSORA_SAYFA("M_ÝLÇE_STOK")
         Case "M_YÜKLENÝCÝ_RAPOR": Set M_RAPOR_KAYNAK = AKSORA_SAYFA("M_YÜKLENÝCÝ_STOK")
         Case Else
-            If (Left$(ad, 2) = "Y_" Or Left$(ad, 2) = "I_") And Right$(ad, 6) = "_RAPOR" Then _
+            If (Left$(ad, 2) = "Y_" Or Left$(ad, 2) = "I_" Or Left$(ad, 2) = "S_") And Right$(ad, 6) = "_RAPOR" Then _
                 Set M_RAPOR_KAYNAK = ThisWorkbook.Worksheets(Left$(ad, Len(ad) - 6) & "_STOK")
     End Select
 End Function
@@ -914,13 +914,17 @@ Public Sub AKSORA_MUSTERI_YEREL_ARA()
     Dim ev As Boolean, sc As Boolean, hataMetni As String, il As Variant, i As Long, ekran As String
     Dim yat As Boolean, sayfalar As Variant, etiketler As Variant, k As Long, gec As Long, dahil As Boolean, ilc As Boolean
     Dim ac As Boolean, aranan As String, adimNo As Long, adimSay As Long, kapsam As String, iller As Variant
-    Dim akilli As Variant, esles As Boolean
+    Dim akilli As Variant, esles As Boolean, seb As Boolean
     ev = application.EnableEvents: sc = application.ScreenUpdating
     On Error GoTo Hata
     Set ws = AKSORA_ARAMA_SAYFASI()
     yat = (ws.Name = "Y_MALZEME_ARA")
     ilc = (ws.Name = "I_MALZEME_ARA")
-    If ilc Then
+    seb = (ws.Name = "S_MALZEME_ARA")
+    If seb Then
+        sayfalar = Array("S_CDP_STOK")
+        etiketler = Array("ÞEBEKE")
+    ElseIf ilc Then
         sayfalar = Array("I_CDP_ÝLÇELER_STOK")
         etiketler = Array("ÝLÇE")
     ElseIf yat Then
@@ -941,7 +945,9 @@ Public Sub AKSORA_MUSTERI_YEREL_ARA()
     application.EnableEvents = False: application.ScreenUpdating = False
     ReDim buffer(1 To 14, 1 To 500)
     ' Butun tanimli iller aranir: ekrandaki il sayfalardan, digerleri kendi kaydindan.
-    If ilc Then
+    If seb Then
+        ekran = UCase$(Trim$(CStr(AKSORA_SAYFA("S_CDP_STOK").Range("BX19").Value2)))
+    ElseIf ilc Then
         ekran = UCase$(Trim$(CStr(AKSORA_SAYFA("I_CDP_ÝLÇELER_STOK").Range("BX19").Value2)))
     ElseIf yat Then
         ekran = UCase$(Trim$(CStr(ThisWorkbook.Worksheets("Y_CDP_YATIRIM_STOK").Range("BX19").Value2)))
@@ -964,12 +970,14 @@ Public Sub AKSORA_MUSTERI_YEREL_ARA()
         AKSORA_BEKLE_ILERLE 0.05 + 0.85 * adimNo / application.Max(1, adimSay), "Aranýyor: " & aranan & "  •  " & kod & " " & etiketler(i - 1)
         veri = Empty
         ' Yatirim ve ilce: her zaman il kaydindan okunur (stok sayfasindaki filtre aramayi daraltmaz).
-        If kod = ekran And Not yat And Not ilc Then
+        If kod = ekran And Not yat And Not ilc And Not seb Then
             Set kaynak = ThisWorkbook.Worksheets(CStr(ad))
             son = AKSORA_M_SON(kaynak)
             If son >= 7 Then veri = kaynak.Range("A7:N" & son).Value2
         Else
-            If ilc Then
+            If seb Then
+                Set kaynak = AKSORA_SEBEKE_ARSIV_SAYFA(kod)
+            ElseIf ilc Then
                 Set kaynak = AKSORA_ILCE_ARSIV_SAYFA(kod)
             ElseIf yat Then
                 Set kaynak = AKSORA_YATIRIM_ARSIV_SAYFA(kod, i)
@@ -991,6 +999,7 @@ Public Sub AKSORA_MUSTERI_YEREL_ARA()
                     For c = 1 To 11: buffer(c, n) = veri(r, c): Next c
                     buffer(12, n) = etiketler(i - 1)
                     If ilc Then buffer(12, n) = IIf(Left$(CStr(veri(r, 1)), 2) = "70", "EPP ÝLÇE", "CDP ÝLÇE")
+                    If seb Then buffer(12, n) = IIf(Left$(CStr(veri(r, 1)), 2) = "70", "EPP", "CDP") & IIf(UCase$(Left$(Trim$(CStr(veri(r, 2))), 1)) = "K", " ÝLÇE", "")
                     buffer(14, n) = veri(r, 14)
                     Select Case kod
                         Case "GIRESUN": buffer(13, n) = "GÝRESUN"
@@ -2395,7 +2404,7 @@ Public Sub AKSORA_MUSTERI_DAGILIM_SEC()
     If korumali Then ws.Unprotect ""
     ws.Range("BX30").Value2 = Trim$(t)
     M_DEPO_DAGILIM ws
-    If Left$(ws.Name, 2) = "Y_" Or Left$(ws.Name, 2) = "I_" Then AKSORA_YATIRIM_DM_DUZEN ws
+    If Left$(ws.Name, 2) = "Y_" Or Left$(ws.Name, 2) = "I_" Or Left$(ws.Name, 2) = "S_" Then AKSORA_YATIRIM_DM_DUZEN ws
     M_LEJANT_KARE ws
 Cikis:
     On Error Resume Next

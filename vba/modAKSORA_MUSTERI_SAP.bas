@@ -1096,6 +1096,23 @@ Private Sub MS_BaslikTeshis(ByVal v As Variant, ByVal h As Long, ByVal etiket As
     MS_Teshis etiket & " baþlýklar:" & t
 End Sub
 
+' Sebeke birimi IQ09 okumasi icin musteri motorunun yardimcilari (davranis degismez).
+Public Function AKSORA_IQ09_GRID(ByVal ses As Object, ByVal saniye As Double) As Object
+    Set AKSORA_IQ09_GRID = MS_GridBekle(ses, saniye)
+End Function
+
+Public Sub AKSORA_IQ09_DUZEN(ByVal ses As Object, ByVal alv As Object)
+    MS_DuzenSec ses, alv, Array("/PANEL", "PANEL", "/AKSORA", "AKSORA"), "IQ09 ÞEBEKE"
+End Sub
+
+Public Function AKSORA_IQ09_BASLIK(ByVal v As Variant) As Long
+    AKSORA_IQ09_BASLIK = MS_BaslikSatiri(v)
+End Function
+
+Public Function AKSORA_IQ09_KOLON(ByVal v As Variant, ByVal h As Long, ByVal tur As String) As Long
+    AKSORA_IQ09_KOLON = MS_KolonBul(v, h, tur)
+End Function
+
 ' IQ09: UY, Depo, Malzeme, Metin, Seri, Parti
 Private Function MS_IQ09_Oku(ByVal ses As Object) As Variant
     Dim alv As Object, v As Variant, h As Long, k(1 To 6) As Long, r As Long, n As Long, c As Long
@@ -2802,12 +2819,12 @@ Public Sub AKSORA_ARSIV_BAKIM()
     For Each ws In ThisWorkbook.Worksheets
         AKSORA_BEKLE_NABIZ
         ad = ws.Name
-        If Left$(ad, 4) = "_MA_" Or Left$(ad, 4) = "_YA_" Or Left$(ad, 4) = "_IA_" Then
+        If Left$(ad, 4) = "_MA_" Or Left$(ad, 4) = "_YA_" Or Left$(ad, 4) = "_IA_" Or Left$(ad, 4) = "_SB_" Then
             If CStr(ws.Range("C1").Value2) <> "PAKET2" Then
                 sonuc = PK_DONUSTUR(ws)
                 If Len(sonuc) > 0 Then AKSORA_SAP_TESHIS_YAZ "Kayýt bakýmý | " & ad & " | " & sonuc
             End If
-        ElseIf (Left$(ad, 2) = "Y_" Or Left$(ad, 2) = "I_") And Right$(ad, 5) = "_STOK" Then
+        ElseIf (Left$(ad, 2) = "Y_" Or Left$(ad, 2) = "I_" Or Left$(ad, 2) = "S_") And Right$(ad, 5) = "_STOK" Then
             If ws.UsedRange.Row + ws.UsedRange.Rows.Count > AKSORA_M_SON(ws) + 300 Then
                 On Error Resume Next
                 ws.Unprotect ""

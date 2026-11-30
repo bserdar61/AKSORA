@@ -750,7 +750,7 @@ Private Function ATIL_KATMAN_EKLE(ByVal girisler As String, ByVal tarih As Doubl
 End Function
 
 ' Coklu secim penceresi: temizlenir, degerler panodan yuklenir, ilk deger kontrol edilir.
-Private Sub ATIL_COKLU_PANO(ByVal ses As Object, ByVal alan As String, ByRef degerler() As String)
+Public Sub ATIL_COKLU_PANO(ByVal ses As Object, ByVal alan As String, ByRef degerler() As String)
     Dim b As Object, t As String, ilk As String
     ATIL_PANO_YAZ Join(degerler, vbCrLf)
     ses.FindById("wnd[0]/usr/btn%_" & alan & "_%_APP_%-VALU_PUSH").Press: ATIL_BEKLE ses
@@ -1023,6 +1023,136 @@ Private Sub ATIL_ALAN_TEMIZLE(ByVal kok As Object, ByRef kayit As String, ByRef 
             End If
         End If
     Next i
+End Sub
+
+'---------- SEBEKE BIRIMI: IQ09 seri numaralari ----------
+' Tesisin verilen malzemelerinin depodaki seri numaralari (IQ09, /PANEL duzeni, sutunlar basliktan).
+' Malzeme listesi panodan coklu secime verilir (MB51 atil okumasiyla ayni yol); verilemezse butun tesis okunur
+' ve sonuc listeye gore suzulur. Donus: (n, 4) depo, malzeme, seri, parti. Seri yoksa Empty (mesaj bos);
+' hata ise Empty ve mesaj dolu (stok okumasi etkilenmez).
+Public Function AKSORA_SEBEKE_IQ09(ByVal ses As Object, ByVal tesis As String, ByRef mallar() As String, ByRef mesaj As String) As Variant
+    Dim alv As Object, v As Variant, h As Long, k(1 To 4) As Long, r As Long, n As Long, c As Long, sonuc() As Variant
+    Dim pop As Object, t As String, filtre As Boolean, adlar As Variant, d As Object, i As Long, hb As String
+    Dim depo As String, mal As String, sr As String, s() As Variant
+    mesaj = vbNullString
+    On Error GoTo Hata
+    AKSORA_SAP_TESHIS_YAZ "IQ09 þebeke " & tesis & " | " & (UBound(mallar) - LBound(mallar) + 1) & " malzeme"
+    ses.StartTransaction "IQ09": ATIL_BEKLE ses
+    If ses.FindById("wnd[0]/usr/ctxtWERK-LOW", False) Is Nothing Then mesaj = "IQ09 seçim ekraný açýlmadý (" & ATIL_SBAR(ses) & ")": Exit Function
+    On Error Resume Next
+    ses.FindById("wnd[0]/usr/ctxtDATUV").Text = vbNullString
+    On Error GoTo Hata
+    ses.FindById("wnd[0]/usr/ctxtWERK-LOW").Text = tesis
+    On Error Resume Next
+    If Not ses.FindById("wnd[0]/usr/btn%_MATNR_%_APP_%-VALU_PUSH", False) Is Nothing Then
+        Err.Clear
+        ATIL_COKLU_PANO ses, "MATNR", mallar
+        filtre = (Err.Number = 0)
+        If Not filtre Then
+            AKSORA_SAP_TESHIS_YAZ "IQ09 þebeke " & tesis & " | malzeme listesi verilemedi: " & Err.Description & " (bütün tesis okunur)"
+            If Not ses.FindById("wnd[1]", False) Is Nothing Then ses.FindById("wnd[1]").SendVKey 12
+            ses.FindById("wnd[0]/usr/ctxtMATNR-LOW").Text = vbNullString
+        End If
+    End If
+    Err.Clear
+    On Error GoTo Hata
+    ses.FindById("wnd[0]/tbar[1]/btn[8]").Press: ATIL_BEKLE ses
+    Set pop = ses.FindById("wnd[1]", False)
+    If Not pop Is Nothing Then
+        t = vbNullString
+        On Error Resume Next
+        t = pop.Text
+        ATIL_METIN_TOPLA pop, t, 0
+        pop.SendVKey 0
+        On Error GoTo Hata
+        ATIL_BEKLE ses
+        AKSORA_SAP_TESHIS_YAZ "IQ09 þebeke " & tesis & " | SAP penceresi: " & t
+    End If
+    Set alv = AKSORA_IQ09_GRID(ses, 600)
+    If alv Is Nothing Then
+        t = ATIL_SBAR(ses)
+        AKSORA_SAP_TESHIS_YAZ "IQ09 þebeke " & tesis & " | liste yok: " & t
+        If Not ATIL_BOS_MESAJ(t) Then mesaj = "IQ09 listesi açýlmadý (" & t & ")"
+        Exit Function
+    End If
+    AKSORA_IQ09_DUZEN ses, alv
+    Set alv = AKSORA_IQ09_GRID(ses, 60)
+    If alv Is Nothing Then mesaj = "IQ09 listesi düzenden sonra bulunamadý": Exit Function
+    v = AKSORA_ALV_METIN_AL(ses, alv, "SEBEKE_IQ09_" & tesis)
+    If Not IsArray(v) Then mesaj = "IQ09 listesi metin dosyasý olarak alýnamadý": Exit Function
+    h = AKSORA_IQ09_BASLIK(v)
+    If h = 0 Then mesaj = "IQ09 listesinde baþlýk bulunamadý": Exit Function
+    adlar = Array("DEPO", "MALZ", "SERI", "PARTI")
+    For c = 1 To 4
+        k(c) = AKSORA_IQ09_KOLON(v, h, CStr(adlar(c - 1)))
+    Next c
+    For c = 1 To UBound(v, 2): hb = hb & " | " & I_TEMIZ(v(h, c)): Next c
+    AKSORA_SAP_TESHIS_YAZ "IQ09 þebeke " & tesis & " | baþlýk:" & hb & " | depo " & k(1) & ", malzeme " & k(2) & ", seri " & k(3) & ", parti " & k(4)
+    If k(1) = 0 Or k(2) = 0 Or k(3) = 0 Then mesaj = "IQ09 listesinde depo / malzeme / seri numarasý sütunu yok (IQ09'da /PANEL düzeni)": Exit Function
+    Set d = CreateObject("Scripting.Dictionary"): d.CompareMode = vbTextCompare
+    For i = LBound(mallar) To UBound(mallar)
+        d(mallar(i)) = True
+    Next i
+    ReDim sonuc(1 To UBound(v, 1), 1 To 4)
+    For r = h + 1 To UBound(v, 1)
+        depo = UCase$(I_TEMIZ(v(r, k(1)))): mal = Y_KOD_NORM(I_TEMIZ(v(r, k(2)))): sr = I_TEMIZ(v(r, k(3)))
+        If Len(depo) > 0 And Len(mal) > 0 And Len(sr) > 0 Then
+            If d.Exists(mal) Then
+                n = n + 1
+                sonuc(n, 1) = depo: sonuc(n, 2) = mal: sonuc(n, 3) = sr
+                If k(4) > 0 Then sonuc(n, 4) = I_TEMIZ(v(r, k(4)))
+            End If
+        End If
+    Next r
+    AKSORA_SAP_TESHIS_YAZ "IQ09 þebeke " & tesis & " | " & n & " seri numarasý (" & IIf(filtre, "malzeme listesiyle", "bütün tesis") & ")"
+    If n = 0 Then Exit Function
+    ReDim s(1 To n, 1 To 4)
+    For r = 1 To n
+        For c = 1 To 4: s(r, c) = sonuc(r, c): Next c
+    Next r
+    AKSORA_SEBEKE_IQ09 = s
+    Exit Function
+Hata:
+    mesaj = "Hata " & Err.Number & ": " & Err.Description
+    On Error Resume Next
+    If Not ses.FindById("wnd[1]", False) Is Nothing Then ses.FindById("wnd[1]").SendVKey 12
+End Function
+
+'---------- Ihtiyac bul: acildigi birime donus ----------
+' Sebeke biriminden acilinca geri dugmesi S_ANA PANEL'e doner; malzeme biriminden acilinca ANA PANEL.
+Private Function IH_DONUS() As String
+    Dim t As String
+    On Error Resume Next
+    t = ThisWorkbook.names("_AKSORA_IH_DONUS").RefersTo
+    On Error GoTo 0
+    If Len(t) > 3 Then IH_DONUS = Mid$(t, 3, Len(t) - 3)
+End Function
+
+Private Sub IH_DONUS_YAZ(ByVal ad As String)
+    On Error Resume Next
+    ThisWorkbook.names.Add Name:="_AKSORA_IH_DONUS", RefersTo:="=""" & ad & """", Visible:=False
+End Sub
+
+Public Sub AKSORA_SEBEKE_IHTIYAC()
+    IH_DONUS_YAZ "S_ANA PANEL"
+    IH_CALISTIR vbNullString, False, False
+End Sub
+
+Public Sub AKSORA_IHTIYAC_DON()
+    Dim ad As String, ws As Worksheet, ih As Worksheet, ev As Boolean
+    ad = IH_DONUS()
+    If Len(ad) > 0 Then Set ws = AKSORA_SAYFA(ad)
+    If ws Is Nothing Then ANA_PANELE_DON: Exit Sub
+    ev = application.EnableEvents
+    On Error Resume Next
+    application.ScreenUpdating = False: application.EnableEvents = False
+    ws.Visible = xlSheetVisible
+    ws.Select Replace:=True
+    Set ih = ADM_WS(IH_SAYFA)
+    If Not ih Is Nothing Then ih.Visible = xlSheetVeryHidden
+    application.EnableEvents = ev
+    AKSORA_YATIRIM_GORUNUM ws
+    application.ScreenUpdating = True
 End Sub
 
 Private Function ATIL_DIZI(ByVal d As Object) As String()
@@ -4776,7 +4906,12 @@ Public Function AKSORA_IHTIYAC_SAYFA(ByVal sh As Object) As Boolean
 End Function
 
 Public Sub AKSORA_IHTIYAC_AC()
+    IH_DONUS_YAZ vbNullString
     IH_CALISTIR vbNullString, False, False
+End Sub
+
+Public Sub AKSORA_IH_DONUS_SIFIRLA()
+    IH_DONUS_YAZ vbNullString
 End Sub
 
 Public Sub AKSORA_IHTIYAC_BUL()
@@ -5359,7 +5494,7 @@ Private Sub IH_CIZ(ByVal ws As Worksheet, ByVal il As String, ByVal giris As Var
         If InStr(ws.Shapes(i).Name, "FILIGRAN") > 0 Then ws.Shapes(i).Delete
     Next i
     Set s = Y_SEKIL(ws, "btnAnaPanelDon")
-    If Not s Is Nothing Then s.AlternativeText = vbNullString: s.OnAction = BIRIM_MAKRO("ANA_PANELE_DON")
+    If Not s Is Nothing Then s.AlternativeText = vbNullString: s.OnAction = BIRIM_MAKRO(IIf(Len(IH_DONUS()) > 0, "AKSORA_IHTIYAC_DON", "ANA_PANELE_DON"))
     Y_YAZ Y_SEKIL(ws, "AKT1_RAPOR_BASLIK"), "AKSORA | ÝHTÝYAÇ BUL  |  " & Y_IL_ADI(il) & " ihtiyacý, bütün illerin D depolarýnda"
     Set s = Y_SEKIL(ws, "AKT1_RAPOR_UST_ZEMIN")
     If s Is Nothing Then w = 1544 Else w = s.Width
@@ -6746,4 +6881,97 @@ Hata:
     If ac Then AKSORA_BEKLE_KAPAT
     On Error GoTo 0
     MsgBox "SAP kontrol Excel'e aktarýlamadý." & vbCrLf & vbCrLf & metin & " (" & no & ")", vbExclamation, "AKSORA"
+End Sub
+
+' STOK / DEMONTAJ KONTROLU ekranindaki iki tarih icin demontaj eksikleri: her ilce ayri Excel (ilce adiyla)
+' ve tum ilceler tek dosya; masaustunde tek klasore kaydedilir (mail ile gonderilmeye hazir).
+Public Sub AKSORA_ILCE_DEMONTAJ_AKTAR()
+    Dim ws As Worksheet, il As String, eskiT As String, yeniT As String, liste As Collection, ac As Boolean, ev As Boolean
+    Dim gruplar As Object, k As Variant, c As Collection, x As Variant, veri() As Variant, i As Long, j As Long, n As Long
+    Dim klasor As String, ust As String, ok As Long, Hata As String, toplam As Double, no As Long, metin As String
+    Dim bas As Variant, gen As Variant, bicim As Variant, hiza As Variant, sonuc As String, sira As Long, kodlar() As String, t As String
+    On Error GoTo Hata
+    Set ws = AKSORA_SAYFA("I_STOK_KARÞILAÞTIRMA")
+    il = UCase$(Trim$(CStr(ws.Range("BX22").Value2)))
+    eskiT = Trim$(CStr(ws.Range("B6").Value2)): yeniT = Trim$(CStr(ws.Range("I6").Value2))
+    If Len(il) = 0 Or Len(eskiT) = 0 Or Len(yeniT) = 0 Or eskiT = yeniT Then
+        MsgBox "Karþýlaþtýrma için iki farklý tarih seçiniz (en az iki farklý günde ilçe stok güncellemesi gerekir).", vbInformation, "AKSORA"
+        Exit Sub
+    End If
+    ac = AKSORA_BEKLE_AC("AKSORA  |  DEMONTAJ EKSÝKLERÝ", Y_IL_ADI(il) & "  •  demontaj eksikleri hesaplanýyor...", 0.05)
+    ev = application.EnableEvents
+    application.EnableEvents = False: application.ScreenUpdating = False
+    Set liste = I_DEM_EKSIK(il, eskiT, yeniT, True)
+    If liste.Count = 0 Then
+        application.EnableEvents = ev: application.ScreenUpdating = True
+        If ac Then AKSORA_BEKLE_KAPAT
+        MsgBox "Seçilen tarihler arasýnda (" & eskiT & " - " & yeniT & ") demontaj giriþi eksik ya da farklý kesit / tür yerine girilmiþ kritik malzeme yok.", vbInformation, "AKSORA"
+        Exit Sub
+    End If
+    Set gruplar = CreateObject("Scripting.Dictionary"): gruplar.CompareMode = vbTextCompare
+    For Each x In liste
+        If Not gruplar.Exists(x(0)) Then gruplar.Add x(0), New Collection
+        gruplar(x(0)).Add x
+        toplam = toplam + x(9)
+    Next x
+    klasor = AKSORA_MASAUSTU() & application.PathSeparator & _
+        AKSORA_DOSYA_ADI("AKSORA - " & Y_IL_ADI(il) & " - Demontaj Eksikleri - " & Left$(yeniT, 10))
+    If Not AKSORA_KLASOR_HAZIRLA(klasor) Then Err.Raise vbObjectError + 9701, , "Klasör oluþturulamadý: " & klasor
+    bas = Array("Depo", "Ýlçe", "Malzeme", "Malzeme kýsa metni", "Kategori", "Kullanýlan (azalan)", "Demontajý girilen", _
+        "Eksik", "Birim", "Eksik deðer (TL)", "Durum", "Açýklama")
+    gen = Array(8, 18, 13, 44, 11, 12, 12, 10, 8, 14, 13, 30)
+    bicim = Array("@", "@", "0", "@", "@", "General", "General", "General", "@", "#,##0.00 ""TL""", "@", "@")
+    hiza = Array(xlCenter, xlLeft, xlCenter, xlLeft, xlCenter, xlRight, xlRight, xlRight, xlCenter, xlRight, xlCenter, xlLeft)
+    ReDim kodlar(1 To gruplar.Count)
+    For Each k In gruplar.keys
+        n = n + 1: kodlar(n) = CStr(k)
+    Next k
+    For i = 1 To n - 1
+        For j = i + 1 To n
+            If kodlar(j) < kodlar(i) Then t = kodlar(i): kodlar(i) = kodlar(j): kodlar(j) = t
+        Next j
+    Next i
+    ' her ilce ayri dosya; sonra tum ilceler
+    For sira = 1 To n + 1
+        If sira <= n Then Set c = gruplar(kodlar(sira)) Else Set c = liste
+        ReDim veri(1 To c.Count, 1 To 12)
+        i = 0
+        For Each x In c
+            i = i + 1
+            veri(i, 1) = x(0): veri(i, 2) = x(1): veri(i, 3) = x(2): veri(i, 4) = x(3): veri(i, 5) = x(4)
+            veri(i, 6) = Round(x(5), 3): veri(i, 7) = Round(x(6), 3): veri(i, 8) = Round(x(7), 3)
+            veri(i, 9) = x(8): veri(i, 10) = x(9): veri(i, 11) = x(10)
+            If UBound(x) >= 12 Then veri(i, 12) = x(12)
+        Next x
+        If sira <= n Then
+            t = c(1)(1)
+            AKSORA_BEKLE_ILERLE 0.1 + 0.85 * (sira - 1) / (n + 1), sira & " / " & n & "  •  " & t
+            ust = "DEMONTAJ GÝRÝÞÝ YAPILMAYAN MALZEMELER  |  " & Y_IL_ADI(il) & "  |  " & t & " (" & kodlar(sira) & ")  |  " & eskiT & "  -  " & yeniT
+            sonuc = AKSORA_EXCEL_TABLO(bas, veri, c.Count, gen, bicim, hiza, ust, "Kritik: trafo, pano, armatür, kablo, direk, hücre", _
+                t, klasor & application.PathSeparator & AKSORA_DOSYA_ADI(t) & ".xlsx", True, Array(4, 3, 1))
+        Else
+            AKSORA_BEKLE_ILERLE 0.96, "Tüm ilçeler tek dosya..."
+            ust = "DEMONTAJ GÝRÝÞÝ YAPILMAYAN MALZEMELER  |  " & Y_IL_ADI(il) & "  |  Tüm ilçeler  |  " & eskiT & "  -  " & yeniT
+            sonuc = AKSORA_EXCEL_TABLO(bas, veri, c.Count, gen, bicim, hiza, ust, "Toplam eksik deðer: " & Y_TL(toplam), _
+                "Tüm ilçeler", klasor & application.PathSeparator & "00 - Tüm Ýlçeler.xlsx", True, Array(2, 4, 3))
+        End If
+        If Len(sonuc) > 0 Then ok = ok + 1 Else Hata = Hata & vbCrLf & IIf(sira <= n, t, "Tüm Ýlçeler")
+        ThisWorkbook.Activate: ws.Activate
+    Next sira
+    application.EnableEvents = ev: application.ScreenUpdating = True
+    If ac Then AKSORA_BEKLE_KAPAT
+    MsgBox n & " ilçe için demontaj eksikleri Excel'e aktarýldý (" & liste.Count & " kalem, " & Y_TL(toplam) & ")." & vbCrLf & _
+        "Ayrýca tüm ilçeler tek dosyada: 00 - Tüm Ýlçeler." & _
+        IIf(Len(Hata) > 0, vbCrLf & vbCrLf & "Kaydedilemeyenler:" & Hata, "") & vbCrLf & vbCrLf & "Klasör: " & klasor, _
+        IIf(Len(Hata) > 0, vbExclamation, vbInformation), "AKSORA  |  DEMONTAJ EKSÝKLERÝ"
+    If ok > 0 Then AKSORA_KLASOR_AC klasor
+    Exit Sub
+Hata:
+    no = Err.Number: metin = Err.Description
+    On Error Resume Next
+    ThisWorkbook.Activate: ws.Activate
+    application.EnableEvents = True: application.ScreenUpdating = True
+    If ac Then AKSORA_BEKLE_KAPAT
+    On Error GoTo 0
+    MsgBox "Demontaj eksikleri aktarýlamadý." & vbCrLf & vbCrLf & metin & " (" & no & ")", vbExclamation, "AKSORA"
 End Sub

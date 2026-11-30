@@ -2127,7 +2127,7 @@ Private Function T_CiktiTur(ByVal ad As String) As Long
         Case "MALZEME_ARA", "STOK_KARSILASTIRMA": T_CiktiTur = 2: Exit Function
         Case "CDP_RAPOR", "EPP_RAPOR", "RAPORLAR", "ILCE_RAPORLAR", "YUKLENICI_RAPOR": T_CiktiTur = 3: Exit Function
     End Select
-    If Left$(n, 2) = "M_" Or Left$(n, 2) = "Y_" Or Left$(n, 2) = "I_" Then
+    If Left$(n, 2) = "M_" Or Left$(n, 2) = "Y_" Or Left$(n, 2) = "I_" Or Left$(n, 2) = "S_" Then
         If Right$(n, 5) = "_STOK" Then
             T_CiktiTur = 1
         ElseIf Right$(n, 11) = "MALZEME_ARA" Or InStr(n, "KARSILASTIRMA") > 0 Then
@@ -3342,6 +3342,7 @@ End Function
 Private Function T_SayfaBaslik(ByVal ad As String) As String
     Select Case Left$(ad, 2)
         Case "I_": T_SayfaBaslik = "ÝLÇE YÖNETÝM  |  " & Replace(Mid$(ad, 3), "_", " ")
+        Case "S_": T_SayfaBaslik = "ÞEBEKE  |  " & Replace(Mid$(ad, 3), "_", " ")
         Case "M_": T_SayfaBaslik = "MÜÞTERÝ  |  " & Replace(Mid$(ad, 3), "_", " ")
         Case "Y_": T_SayfaBaslik = "YATIRIM  |  " & Replace(Mid$(ad, 3), "_", " ")
         Case Else: T_SayfaBaslik = Replace(ad, "_", " ")
@@ -3352,6 +3353,7 @@ End Function
 Private Function T_SayfaKisa(ByVal ad As String) As String
     Select Case Left$(ad, 2)
         Case "I_": T_SayfaKisa = "Ýlçe " & Replace(Mid$(ad, 3), "_", " ")
+        Case "S_": T_SayfaKisa = "Þebeke " & Replace(Mid$(ad, 3), "_", " ")
         Case "M_": T_SayfaKisa = "Müþteri " & Replace(Mid$(ad, 3), "_", " ")
         Case "Y_": T_SayfaKisa = "Yatýrým " & Replace(Mid$(ad, 3), "_", " ")
         Case Else: T_SayfaKisa = Replace(ad, "_", " ")
@@ -3370,7 +3372,7 @@ End Function
 ' Tum depolari ayri dosyaya aktarma: ilce ve musteri birimlerinin stok sayfalari.
 Private Function T_TopluSayfa(ByVal ad As String) As Boolean
     If Right$(ad, 5) <> "_STOK" Then Exit Function
-    T_TopluSayfa = (Left$(ad, 2) = "I_" Or Left$(ad, 2) = "M_")
+    T_TopluSayfa = (Left$(ad, 2) = "I_" Or Left$(ad, 2) = "M_" Or Left$(ad, 2) = "S_")
 End Function
 
 ' Yalniz rakamdan olusan, 0 ile baslamayan, 15 haneyi gecmeyen metin sayiya cevrilebilir.
@@ -3480,7 +3482,7 @@ Public Sub AKSORA_EKRAN_GORUNTULERI()
         ws.Activate
         application.ScreenUpdating = True
         ' Sayfa acilisindaki duzen (yakinlastirma, rapor bolumlerinin yerlesimi) olay kapali oldugu icin burada calistirilir.
-        If Left$(ws.Name, 2) = "Y_" Or Left$(ws.Name, 2) = "I_" Then
+        If Left$(ws.Name, 2) = "Y_" Or Left$(ws.Name, 2) = "I_" Or Left$(ws.Name, 2) = "S_" Then
             AKSORA_YATIRIM_GORUNUM ws
         ElseIf Left$(ws.Name, 2) <> "M_" Then
             AKSORA_EKRAN_SIGDIR ws
@@ -3546,9 +3548,11 @@ Private Function T_EkranSira(ByVal ad As String) As Long
         Case ad = "YATIRIM IL SECIM": g = 2: k = 0
         Case ad = "MUSTERI IL SECIM": g = 3: k = 0
         Case ad = "ILCE IL SECIM": g = 4: k = 0
+        Case ad = "SEBEKE IL SECIM": g = 6: k = 0
         Case Left$(ad, 2) = "Y_": g = 2
         Case Left$(ad, 2) = "M_": g = 3
         Case Left$(ad, 2) = "I_": g = 4
+        Case Left$(ad, 2) = "S_": g = 6
         Case ad = "KAPAK": g = 1: k = 0
         Case Else: g = 1
     End Select

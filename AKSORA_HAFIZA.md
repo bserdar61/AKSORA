@@ -981,3 +981,27 @@ AKSORA\KAYITLAR           AKSORA_SAP_TESHIS.txt, AKSORA_BIRIM/TASARIM_ONCESI_* y
   ATIL_SECIM_TEMIZLE: MATNR/WERKS/LGORT/BWART/BUDAT/ALV_DEF disindaki dolu metin alanlari temizlenir, teshise yazilir;
   secili radyo/kutular (1/3 adiminda) teshise yazilir.
   KORUMA: ATIL_SISTEM_OKU 1/3'te kendi>=30 ve satir*50 < malzeme ise hata -> o sistem okunmadi sayilir, eski kayit korunur.
+
+## 30.11.2026 - ŞEBEKE BİRİMİ (2. birim) — yeni modül modAKSORA_SEBEKE
+- Hub 5 kart (BX2 sürüm 17, kw=(1080-68-48)/5, başlık 14 pt / detay 9 pt kw<220): 01 Malzeme, 02 ŞEBEKE (turuncu RGB(217,119,6),
+  AKSORA_BIRIM_SEBEKE), 03 Yatırım, 04 Müşteri, 05 İlçe (yalnız numara/sıra değişti).
+- İl seçimi "SEBEKE IL SECIM" (KAPAK kopyası, YATIRIM_KAPAK_AC sebeke:=True), bant GORSELLER/KAPAK/AKSORA_SEBEKE_BANT.jpg
+  (üst: Stok Takibi, İhtiyaç Bul, Hızlı Arama, Analiz ve Raporlama, Seri Numaralı Malzeme Takibi; alt: Dağıtım Şebekesi, Kablo ve
+  Ekipmanlar, Şebeke Malzemeleri, Pano Hücre ve Trafolar, Direk ve Hatlar, İSG Malzemeleri). Panel bandı
+  GORSELLER/BANNER/AKSORA_SEBEKE_PANEL_BANTLARI.jpg ("<İl> İl Müdürlüğü • Şebeke Operasyonları Yönetimi • v3.0").
+  Üretim: tools/gfx (Poppins woff, npm @fontsource; İlçe görsellerinden). Kopyaları docs/gorseller.
+- Sayfalar (S_, etiket AKSORA_SEBEKE_V1; Y_KUR sebeke:=True müşteri şablonu): S_ANA PANEL, S_MALZEME_ARA, S_CDP_STOK/RAPOR,
+  S_EPP_STOK/RAPOR, S_BİRLEŞİK_STOK/RAPOR, S_İLÇE_STOK/RAPOR. İhtiyaç Bul: panelde büyük düğme (AKSORA_SEBEKE_IHTIYAC) malzeme
+  biriminin İHTİYAÇ_BUL sayfasını açar; geri düğmesi Name _AKSORA_IH_DONUS ile S_ANA PANEL'e döner (malzemeden açılınca sıfırlanır).
+- Veri: ek SAP sistemi yok. AKSORA_YATIRIM_MB52 (MB52 PANEL, tek tesis). Y_DONUSTUR i=7/8 = CDP/EPP malzeme birimi depo kuralı
+  (AKSORA_IL_DEPO_GECERLI NORMAL), i=5/6 = ilçe K. Sayaç/modem (M03550000, M03550100, M03250000, tanım SAYAC / MODEM) alınmaz.
+  Seri no: AKSORA_SEBEKE_IQ09 (ANALIZ): IQ09, WERK, MATNR çoklu seçim panodan (ATIL_COKLU_PANO Public); olmazsa bütün tesis + süzme;
+  /PANEL düzeni (MUSTERI_SAP sarmalayıcıları AKSORA_IQ09_GRID/DUZEN/BASLIK/KOLON). Her seri 1 satır, birim değer; MB52 fazlası serisiz.
+  IQ09 alınamazsa stok yine yazılır, mesajda not. Kayıt _SB_<IL> (PAKET, 14 sütun, D+K birlikte). Arama: AKSORA_MUSTERI_YEREL_ARA seb dalı.
+- BOYUT: BIRIM 600 KB sınırında; Şebeke kodu yeni modül modAKSORA_SEBEKE (tools/add_module.py cfb sözlük arayüzüne uyarlandı;
+  taban: kullanıcının xlsm'ine add_module uygulanır, sonra derle). BIRIM'den Public: BIRIM_SIFRE_KONTROL, I_BIRLESTIR, I_OZET,
+  I_SISTEM_SATIRLARI, YATIRIM_KAPAK_AC, Y_ARAMA_TEMIZLE, Y_BAGLA, Y_BANNER, Y_BASLIK, Y_CANLI_BASLAT, Y_DONUSTUR, Y_KART_DURUM,
+  Y_KART_TARIH, Y_KORU, Y_KUR, Y_PANEL_GOSTER, Y_RAPOR_TEMIZLE, Y_SEKME_SIRASI, Y_SERIT, Y_STOK_TEMIZLE, Y_STOK_YAZ, Y_TL,
+  Y_TOPLU_DURUM, I_DEM_EKSIK; mYCalisiyor/mYToplu/mYSira. AKSORA_ILCE_DEMONTAJ_AKTAR BIRIM'den ANALIZ'e taşındı (boyut).
+- YENİ TEMEL ALINIRKEN: kullanıcının dosyasında modAKSORA_SEBEKE olacak; yoksa add_module tekrar uygulanır.
+- Şebeke birimine ayrı birim şifresi tanımlanmadı (birim şifreleri açılırsa yalnız yönetici şifresiyle açılır; kullanıcı belirler).
