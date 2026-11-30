@@ -3618,7 +3618,7 @@ Private Function KS_ANALIZ(ByRef okuma As Variant, ByRef saTarih As Date) As Col
     Dim il2 As Variant, uy2 As String, enIl As String, enMik As Double, al As Double, ham As Collection, idx() As Long
     Dim anah() As String, n As Long, i As Long, a As Variant, sBilgi As String, q As Double, ak As String, aySay As Long
     Dim saKayit As Collection, kk As Variant, tKay As String, hk As String, atilIlk As Object, fHavuz As Object, fz As Double
-    Dim kullanK As Object, il3 As String, bb As String
+    Dim kullanK As Object, il3 As String, bb As String, sx As Object
     Set KS_ANALIZ = New Collection
     Set kayit = ATIL_KAYIT_OKU(okuma)
     If kayit.Count = 0 Then Exit Function
@@ -3658,7 +3658,10 @@ Private Function KS_ANALIZ(ByRef okuma As Variant, ByRef saTarih As Date) As Col
     For Each kk In havuz.keys
         hk = CStr(kk): il3 = ATIL_TESIS_IL(Left$(hk, InStr(hk, "|") - 1)): bb = vbNullString
         If Len(il3) > 0 Then
-            If tum.Exists(il3) Then If tum(il3)(0).Exists(hk) Then bb = CStr(tum(il3)(0)(hk)(2))
+            If tum.Exists(il3) Then
+                Set sx = tum(il3)(0)
+                If sx.Exists(hk) Then bb = CStr(sx(hk)(2))
+            End If
             havuz(hk) = application.Min(havuz(hk), AN_DISARI(tum, kayit, il3, hk, kullanK, bb))
         End If
     Next kk
