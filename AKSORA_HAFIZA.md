@@ -1055,3 +1055,7 @@ AKSORA\KAYITLAR           AKSORA_SAP_TESHIS.txt, AKSORA_BIRIM/TASARIM_ONCESI_* y
   Aynı veriyle: ATIL 1522 / 32.121.313,90; 3 AY 105 / 1.412.462,75; 6 AY 145 / 1.351.313,86.
 - İHTİYAÇ BUL Malzeme biriminden kaldırıldı (yalnız Şebeke): ANA PANEL goIhtiyac silinir (alt sıra 11 düğme), Malzeme girişinde
   İHTİYAÇ_BUL VeryHidden.
+- 30.11 "Compile error in hidden module: modSTOK_KARSILASTIRMA": 27.11 AKSORA_SAYFA dönüşümünde STOK_KARS_FILTRE_TAKIP_TICK
+  `AKSORA_SAYFA(...).STOK_KARS_FILTRE_TAKIP_BASLAT` oldu; AKSORA_SAYFA As Worksheet döndüğü için sayfa modülü üyesi erken
+  bağlamada bulunamaz = derleme hatası. Object değişkenle geç bağlama. KURAL: sayfa modülündeki özel makrolar Worksheet türü
+  üzerinden çağrılmaz (Object ya da kod adı Sayfa12.X). Proje taraması: başka örnek yok.

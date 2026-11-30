@@ -1123,8 +1123,11 @@ ByVal deger As Variant) As Double
 End Function
 
 Public Sub STOK_KARS_FILTRE_TAKIP_TICK()
+    ' Sayfaya ozel makro Object uzerinden (gec baglama) cagrilir: Worksheet turunde bu uye yoktur, modul derlenemezdi.
+    Dim o As Object
     On Error Resume Next
-    AKSORA_SAYFA("STOK_KARÞILAÞTIRMA").STOK_KARS_FILTRE_TAKIP_BASLAT
+    Set o = AKSORA_SAYFA("STOK_KARÞILAÞTIRMA")
+    If Not o Is Nothing Then o.STOK_KARS_FILTRE_TAKIP_BASLAT
     On Error GoTo 0
 End Sub
 Public Sub AKSORA_KARS_IL_GECIS_YENILE()
