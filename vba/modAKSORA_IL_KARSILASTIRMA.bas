@@ -138,17 +138,29 @@ Private Sub AKSKV1_RENKLE(ByVal w As Worksheet, ByVal sec As String)
         End If
     Next sh
 End Sub
+' Il secimi tek seferde ekrana yansir: ekran / olaylar kapali, 1 sn filtre takibi islem boyunca durur
+' (takip zamanlayicisi her saniye satirlari tarayip KPI'yi yeniden yaziyordu: ekran titriyordu).
 Private Sub AKSKV1_SEC(ByVal sec As String)
-    Dim w As Worksheet
+    Dim w As Worksheet, ekran As Boolean, olay As Boolean, no As Long, metin As String
+    ekran = application.ScreenUpdating: olay = application.EnableEvents
     On Error GoTo Hata
-    Set w = ThisWorkbook.Worksheets(s)
+    Set w = AKSORA_SAYFA(s)
+    Sayfa12.STOK_KARS_FILTRE_TAKIP_DURDUR
+    application.ScreenUpdating = False: application.EnableEvents = False
     w.Range("AA2").Value = sec
     AKFIX_KARS_TARIHLER
     AKSKV5_SABITLE w, sec
     AKSKV6_FARK_RENGI w
+Cikis:
+    application.EnableEvents = olay: application.ScreenUpdating = True
+    On Error Resume Next
+    Sayfa12.STOK_KARS_V13_TAKIP_AC
+    On Error GoTo 0
+    If no <> 0 Then MsgBox "Ýl seçimi: " & metin, vbExclamation, "AKSORA"
     Exit Sub
 Hata:
-    MsgBox "Ýl seçimi: " & Err.Description, vbExclamation, "AKSORA"
+    no = Err.Number: metin = Err.Description
+    Resume Cikis
 End Sub
 
 ' Butona basýnca yalnýzca renklendirme deðiþir; hiçbir butonun boyutu deðiþmez.
@@ -169,17 +181,26 @@ Public Sub AKSKV1_SEC_GUMUSHANE(): AKSKV1_SEC "GUMUSHANE": End Sub
 Public Sub AKSKV1_SEC_ARTVIN(): AKSKV1_SEC "ARTVIN": End Sub
 
 Public Sub AKSKV1_KARSILASTIR()
-    Dim w As Worksheet, sec As String
+    Dim w As Worksheet, sec As String, no As Long, metin As String
     On Error GoTo Hata
-    Set w = ThisWorkbook.Worksheets(s)
+    Set w = AKSORA_SAYFA(s)
     sec = AKFIX_KARS_IL()
+    Sayfa12.STOK_KARS_FILTRE_TAKIP_DURDUR
     STOK_KARSILASTIR
+    application.ScreenUpdating = False
     AKSKV5_SABITLE w, sec
     AKSKV6_FARK_RENGI w
     AKFIX_EN_USTE w
+Cikis:
+    application.ScreenUpdating = True
+    On Error Resume Next
+    Sayfa12.STOK_KARS_V13_TAKIP_AC
+    On Error GoTo 0
+    If no <> 0 Then MsgBox "Karsilastirma: " & metin, vbExclamation, "AKSORA"
     Exit Sub
 Hata:
-    MsgBox "Karsilastirma: " & Err.Description, vbExclamation, "AKSORA"
+    no = Err.Number: metin = Err.Description
+    Resume Cikis
 End Sub
 
 ' Secim sonrasinda Excel sekil secimini kaldirir ve buton renklerini yeniden uygular.

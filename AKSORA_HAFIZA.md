@@ -1059,3 +1059,7 @@ AKSORA\KAYITLAR           AKSORA_SAP_TESHIS.txt, AKSORA_BIRIM/TASARIM_ONCESI_* y
   `AKSORA_SAYFA(...).STOK_KARS_FILTRE_TAKIP_BASLAT` oldu; AKSORA_SAYFA As Worksheet döndüğü için sayfa modülü üyesi erken
   bağlamada bulunamaz = derleme hatası. Object değişkenle geç bağlama. KURAL: sayfa modülündeki özel makrolar Worksheet türü
   üzerinden çağrılmaz (Object ya da kod adı Sayfa12.X). Proje taraması: başka örnek yok.
+- 30.11 Stok karşılaştırma il seçiminde titreme: AKSKV1_SEC ekran/olaylar açık çalışıyordu ve Sayfa12'nin 1 sn OnTime filtre
+  takibi (derleme hatası düzelince ilk kez çalışmaya başladı) işlem sırasında satır tarayıp KPI yazıyordu. AKSKV1_SEC ve
+  AKSKV1_KARSILASTIR: Sayfa12.STOK_KARS_FILTRE_TAKIP_DURDUR, ScreenUpdating/EnableEvents kapalı, sonunda
+  Sayfa12.STOK_KARS_V13_TAKIP_AC (yeni imza). Hata mesajı Cikis'ten sonra (ekran açık kalmaz).
