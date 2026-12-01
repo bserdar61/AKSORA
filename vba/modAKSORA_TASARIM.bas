@@ -3432,7 +3432,7 @@ End Function
 Public Sub AKSORA_EKRAN_GORUNTULERI()
     Dim ws As Worksheet, bas As Worksheet, klasor As String, n As Long, top As Long, i As Long, j As Long, hata As String
     Dim rg As Range, tmp As Workbook, ch As ChartObject, yol As String, gor As XlSheetVisibility, ev As Boolean, ac As Boolean
-    Dim ad() As String, an() As Double, tmpS As String, tmpD As Double, grup As String
+    Dim ad() As String, an() As Double, tmpS As String, tmpD As Double, grup As String, k As Long
     If MsgBox("AKSORA'nýn bütün sayfalarýnýn ekran görüntüsü alýnacak (birim birim sýrayla, JPG)." & vbCrLf & _
         "Dosyalar masaüstünde tek klasöre kaydedilir. Devam edilsin mi?", vbQuestion + vbYesNo, "AKSORA | EKRAN GÖRÜNTÜLERÝ") <> vbYes Then Exit Sub
     Set bas = ActiveSheet
@@ -3461,8 +3461,16 @@ Public Sub AKSORA_EKRAN_GORUNTULERI()
     Set tmp = Workbooks.Add(xlWBATWorksheet)
     ThisWorkbook.Activate
     For i = 1 To top
-        Set ws = ThisWorkbook.Worksheets(ad(i))
-        grup = Choose(Int(an(i) / 10000#) + 1, "0 GIRIS", "1 MALZEME", "2 YATIRIM", "3 MUSTERI", "4 ILCE", "5 ADMIN")
+        ' Dil bagimsiz sayfa bulma (Turkce I); bulunamayan sayfa atlanir, dongu hata penceresiyle durmaz.
+        Set ws = AKSORA_SAYFA(ad(i))
+        If ws Is Nothing Then GoTo Sonraki
+        ' Grup = birim sirasi (T_EkranSira); listede olmayan grup Null donmez (Sebeke eklenince 94 Invalid use of Null veriyordu).
+        k = Int(an(i) / 10000#)
+        If k >= 0 And k <= 6 Then
+            grup = Choose(k + 1, "0 GIRIS", "1 MALZEME", "2 SEBEKE", "3 YATIRIM", "4 MUSTERI", "5 ILCE", "6 ADMIN")
+        Else
+            grup = "9 DIGER"
+        End If
         If ac Then AKSORA_BEKLE_ILERLE 0.02 + 0.96 * i / top, i & " / " & top & "  •  " & ws.Name
         yol = vbNullString
         On Error Resume Next
@@ -3515,6 +3523,9 @@ Public Sub AKSORA_EKRAN_GORUNTULERI()
         If gor <> xlSheetVisible Then ws.Visible = gor
         Err.Clear
         On Error GoTo 0
+        ' Sayfa duzeni olaylari acmis olabilir: sonraki sayfa olay calistirmadan acilir.
+        application.EnableEvents = False
+Sonraki:
     Next i
     On Error Resume Next
     application.CutCopyMode = False
@@ -3534,15 +3545,16 @@ Private Function T_EkranSira(ByVal ad As String) As Long
     k = 2
     Select Case True
         Case ad = "BIRIM SECIM": g = 0: k = 0
-        Case ad = "ADMIN PANEL": g = 5
-        Case ad = "YATIRIM IL SECIM": g = 2: k = 0
-        Case ad = "MUSTERI IL SECIM": g = 3: k = 0
-        Case ad = "ILCE IL SECIM": g = 4: k = 0
-        Case ad = "SEBEKE IL SECIM": g = 6: k = 0
-        Case Left$(ad, 2) = "Y_": g = 2
-        Case Left$(ad, 2) = "M_": g = 3
-        Case Left$(ad, 2) = "I_": g = 4
-        Case Left$(ad, 2) = "S_": g = 6
+        Case ad = "ADMIN PANEL": g = 6
+        Case ad = "SEBEKE IL SECIM": g = 2: k = 0
+        Case ad = "YATIRIM IL SECIM": g = 3: k = 0
+        Case ad = "MUSTERI IL SECIM": g = 4: k = 0
+        Case ad = "ILCE IL SECIM": g = 5: k = 0
+        Case Left$(ad, 2) = "S_": g = 2
+        Case AKFIX_NORMAL(ad) = "IHTIYAC_BUL": g = 2
+        Case Left$(ad, 2) = "Y_": g = 3
+        Case Left$(ad, 2) = "M_": g = 4
+        Case Left$(ad, 2) = "I_": g = 5
         Case ad = "KAPAK": g = 1: k = 0
         Case Else: g = 1
     End Select

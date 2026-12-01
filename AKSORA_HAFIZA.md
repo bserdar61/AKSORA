@@ -1063,3 +1063,7 @@ AKSORA\KAYITLAR           AKSORA_SAP_TESHIS.txt, AKSORA_BIRIM/TASARIM_ONCESI_* y
   takibi (derleme hatası düzelince ilk kez çalışmaya başladı) işlem sırasında satır tarayıp KPI yazıyordu. AKSKV1_SEC ve
   AKSKV1_KARSILASTIR: Sayfa12.STOK_KARS_FILTRE_TAKIP_DURDUR, ScreenUpdating/EnableEvents kapalı, sonunda
   Sayfa12.STOK_KARS_V13_TAKIP_AC (yeni imza). Hata mesajı Cikis'ten sonra (ekran açık kalmaz).
+- 01.12 Ekran görüntüleri "Run-time error 94 Invalid use of Null" (54/65 ADMIN PANEL'den sonra): T_EkranSira'ya Şebeke g=6
+  eklenmiş, AKSORA_EKRAN_GORUNTULERI grup = Choose(..6 seçenek) → 7. grupta Null → String'e atama, döngüde On Error dışında.
+  Sıra artık birim numarasıyla: 0 giriş, 1 Malzeme, 2 Şebeke (S_, SEBEKE IL SECIM, İHTİYAÇ_BUL), 3 Yatırım, 4 Müşteri, 5 İlçe,
+  6 Admin; listede olmayan grup "9 DIGER". Sayfa AKSORA_SAYFA ile bulunur (yoksa atlanır); her sayfadan sonra EnableEvents=False.
