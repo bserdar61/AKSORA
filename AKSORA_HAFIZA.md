@@ -1081,3 +1081,7 @@ AKSORA\KAYITLAR           AKSORA_SAP_TESHIS.txt, AKSORA_BIRIM/TASARIM_ONCESI_* y
   düşürmez (en yeni katmandan). L boş = eski kural kaydı (eski dağıtım). Kanıt penceresi yeni kuralı anlatır.
 - 2/3 (eski giriş tarihi) artık katmandan sonra, eski stoğu olanlar için. tools/atil_sim_test.py: Python karşılığı ve 3 senaryo.
 - Kullanıcı ATIL STOK > SAP'DEN OKU (MB51) yapmalı (sorgu bütün hareketler: daha uzun sürebilir).
+- 22.12.2026 düzeltme: Trabzon (7152) bütün hareket türleriyle 24 aylık MB51 963 sn sürdü, sonra SAP oturumu koptu ("Automation
+  error / istemcilerinden ayrılmış"). Artık 1/3 sorgusu ATIL_HAREKET_TUR (giriş+iptal, sarf, hurda 551-556, satış 601/602, iller arası
+  301-306, nakil siparişi 351/352, 641-646) ve 24 ay dört 6 aylık parçada. 311-350 / 411-416 okunmaz (üretim yeri toplamı değişmez;
+  kapsam dışı depodan gelen pay sondaki eşitlemeyle eski sayılır).

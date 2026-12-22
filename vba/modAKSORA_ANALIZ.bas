@@ -611,6 +611,14 @@ Private Function ATIL_GIRIS_TUR() As String()
     ATIL_GIRIS_TUR = Split("101,102,105,106,501,502,561,562,301,302,303,304,305,306", ",")
 End Function
 
+' Katman hesabi icin MB51 hareket turleri (butun turler buyuk ilde SAP listesini kaldiramaz): gercek giris ve iptali, sarf / hurda /
+' satis ve iptali, uretim yerleri arasi nakil ve nakil siparisi. Ayni uretim yerindeki depo / durum / ozel stok hareketleri (311-350,
+' 411-416) ve digerleri okunmaz: uretim yeri toplamini degistirmez ya da sondaki stok esitlemesi karsilar.
+Private Function ATIL_HAREKET_TUR() As String()
+    ATIL_HAREKET_TUR = Split("101,102,105,106,501,502,561,562,201,202,221,222,241,242,261,262,281,282,291,292," & _
+        "551,552,553,554,555,556,601,602,301,302,303,304,305,306,351,352,641,642,643,644,645,646", ",")
+End Function
+
 Private Function ATIL_SARF_TUR() As String()
     ATIL_SARF_TUR = Split("201,202,221,222,241,242,261,262,281,282,291,292", ",")
 End Function
@@ -1633,7 +1641,7 @@ Public Sub AKSORA_ATIL_KANIT()
         IIf(Len(gm) > 0, "   •   " & gm, "") & vbCrLf
     m = m & "Son 6 ay sarf: " & ADM_ADET(CDbl(kr(3))) & IIf(kr(4) > 0, "  (son sarf " & Format$(CDate(Int(kr(4))), "dd.mm.yyyy") & ")", "") & vbCrLf & vbCrLf
     If kr(9) >= 0 Then
-        m = m & "MB51: ÜY " & uy & ", bütün hareketler, " & Format$(DateAdd("m", -24, Date), "dd.mm.yyyy") & " - " & Format$(Date, "dd.mm.yyyy") & _
+        m = m & "MB51: ÜY " & uy & ", giriþ / sarf / hurda / satýþ / nakil hareketleri, " & Format$(DateAdd("m", -24, Date), "dd.mm.yyyy") & " - " & Format$(Date, "dd.mm.yyyy") & _
             ". Atýl yalnýz sarf (201-292), hurda (551-556) ve satýþla (601) düþer; nakil / depo aktarýmý / ters kayýt yaþý deðiþtirmez; " & _
             "yeni giriþ yalnýz 101 / 105 / 501 / 561 (nakil sipariþinin 101 giriþi hariç)."
     Else
@@ -2535,9 +2543,9 @@ Private Function ATIL_SISTEM_OKU(ByVal ses As Object, ByVal sis As String, ByVal
     Dim mallar() As String, sat As Collection, x As Variant, gun As Object, eski As Object, sarf As Object, son6 As Object
     Dim g As Double, gk As String, tGiris() As String, tSarf() As String, tHep() As String, stokT As Date
     Dim aylar As Object, satlar As Object, kendiU As Object, sarfU As Object, son6U As Object, aylarU As Object, sonucK As Object
-    Dim t As String, sb As String
+    Dim t As String, sb As String, p As Long, parca As Collection, bas As Date, bit As Date
     On Error GoTo Hata
-    tGiris = ATIL_GIRIS_TUR(): tSarf = ATIL_SARF_TUR(): tHep = Split("*", ",")
+    tGiris = ATIL_GIRIS_TUR(): tSarf = ATIL_SARF_TUR(): tHep = ATIL_HAREKET_TUR()
     Set satlar = CreateObject("Scripting.Dictionary"): satlar.CompareMode = vbTextCompare
     Set kendiU = CreateObject("Scripting.Dictionary"): kendiU.CompareMode = vbTextCompare
     Set sarfU = CreateObject("Scripting.Dictionary"): sarfU.CompareMode = vbTextCompare
@@ -2566,13 +2574,21 @@ Private Function ATIL_SISTEM_OKU(ByVal ses As Object, ByVal sis As String, ByVal
         If AKSORA_ADMIN_IPTAL Then Err.Raise vbObjectError + 2350, , "Kullanýcý durdurdu."
         Set sat = New Collection
         If birlesim.Count > 0 Then
-            adim = sis & " " & uy & " (" & Y_IL_ADI(CStr(il)) & ") 1/3: bütün hareketler 24 ay, " & birlesim.Count & " malzeme"
-            ATIL_ADIM 0.03 + 0.92 * adet / toplam, adim
             mallar = ATIL_DIZI(birlesim)
-            ' Hareketler ilin stok verisi tarihine kadar (sonraki hareketler stokta yok).
+            ' Hareketler ilin stok verisi tarihine kadar (sonraki hareketler stokta yok). Buyuk ilde tek liste SAP'yi kilitledigi icin
+            ' 24 ay dort 6 aylik parcada okunur.
             stokT = CDate(Int(tum(CStr(il))(1)))
             If stokT <= 0 Or stokT > bugun Then stokT = bugun
-            Set sat = ATIL_MB51(ses, uy, mallar, DateAdd("m", -24, stokT), stokT, sis & " " & uy & " 1/3", tHep)
+            For p = 0 To 3
+                If AKSORA_ADMIN_IPTAL Then Err.Raise vbObjectError + 2350, , "Kullanýcý durdurdu."
+                bas = DateAdd("m", -24 + 6 * p, stokT)
+                If p = 3 Then bit = stokT Else bit = DateAdd("m", -18 + 6 * p, stokT) - 1
+                adim = sis & " " & uy & " (" & Y_IL_ADI(CStr(il)) & ") 1/3: hareketler " & Format$(bas, "mm.yyyy") & "-" & _
+                    Format$(bit, "mm.yyyy") & " (" & p + 1 & "/4), " & birlesim.Count & " malzeme"
+                ATIL_ADIM 0.03 + 0.92 * (adet + p / 4) / toplam, adim
+                Set parca = ATIL_MB51(ses, uy, mallar, bas, bit, sis & " " & uy & " 1/3 (" & p + 1 & "/4)", tHep)
+                For Each x In parca: sat.Add x: Next x
+            Next p
             ' Yuzlerce malzemede 24 ay boyunca hic hareket gelmemesi gercek degil (gizli filtre / yetki): kayit bozulmasin.
             If kendi.Count >= 30 And sat.Count * 20 < kendi.Count Then Err.Raise vbObjectError + 2352, , _
                 "MB51 " & kendi.Count & " malzeme için son 24 ayda neredeyse hiç hareket döndürmedi (" & sat.Count & " satýr; SAP seçim ekranýnda gizli filtre ya da yetki). Önceki kayýt korundu; ayrýntý AKSORA_SAP_TESHIS.txt"
