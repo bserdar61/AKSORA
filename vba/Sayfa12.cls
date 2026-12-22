@@ -1,12 +1,11 @@
-VERSION 1.0 CLASS
-BEGIN
-  MultiUse = -1  'True
-END
 Attribute VB_Name = "Sayfa12"
+Attribute VB_Base = "0{00020820-0000-0000-C000-000000000046}"
 Attribute VB_GlobalNameSpace = False
 Attribute VB_Creatable = False
 Attribute VB_PredeclaredId = True
 Attribute VB_Exposed = True
+Attribute VB_TemplateDerived = False
+Attribute VB_Customizable = True
 Option Explicit
 
 
@@ -117,7 +116,7 @@ Private Function STOK_KARS_FILTRE_IMZA() As String
     Dim r As Long
     Dim imza As String
 
-    sonSatir = Me.Cells(Me.Rows.Count, "D").End(xlUp).Row
+    sonSatir = AKSORA_SON_SATIR(Me, "D")
 
     If sonSatir < 16 Then
         STOK_KARS_FILTRE_IMZA = "0"

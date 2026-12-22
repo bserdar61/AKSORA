@@ -231,7 +231,7 @@ End Function
 
 '---------- ATIL STOK: kayit ----------
 ' UY|malzeme -> Array(0 sistem, 1 girisler, 2 eski giris, 3 son 6 ay sarf, 4 son sarf, 5 SAP stogu, 6 son stok, 7 son stok tarihi,
-'   8 aylik sarf "yyyymm=miktar;..." (eski kayitta bos))
+'   8 aylik sarf "yyyymm=miktar;..." (eski kayitta bos), 9 okumada 24 aydan eski stok (-1: eski kural kaydi))
 ' okuma: Array(CDP okuma tarihi, EPP okuma tarihi) (0: okunmadi). Eski kural kaydi (ATIL1) okunmaz.
 Private Function ATIL_KAYIT_OKU(ByRef okuma As Variant) As Object
     Dim d As Object, ws As Worksheet, son As Long, v As Variant, r As Long, k As String
@@ -246,12 +246,14 @@ Private Function ATIL_KAYIT_OKU(ByRef okuma As Variant) As Object
     okuma = Array(ATIL_HUCRE_SAYI(ws.Range("D1").Value2), ATIL_HUCRE_SAYI(ws.Range("E1").Value2))
     son = AKSORA_SON_SATIR(ws, 2)
     If son < 3 Then Exit Function
-    v = ws.Range("A3:K" & son).Value2
+    v = ws.Range("A3:L" & son).Value2
     For r = 1 To UBound(v, 1)
         k = CStr(v(r, 2)) & "|" & CStr(v(r, 3))
         If Len(CStr(v(r, 2))) > 0 And Len(CStr(v(r, 3))) > 0 Then
+            ' 9: SAP okumasinda 24 aydan eski (sarfla azalmamis) stok; bos = eski kural kaydi (-1).
             d(k) = Array(CStr(v(r, 1)), CStr(v(r, 4)), ATIL_HUCRE_SAYI(v(r, 5)), ATIL_HUCRE_SAYI(v(r, 6)), ATIL_HUCRE_SAYI(v(r, 7)), _
-                ATIL_HUCRE_SAYI(v(r, 8)), ATIL_HUCRE_SAYI(v(r, 9)), ATIL_HUCRE_SAYI(v(r, 10)), CStr(v(r, 11)))
+                ATIL_HUCRE_SAYI(v(r, 8)), ATIL_HUCRE_SAYI(v(r, 9)), ATIL_HUCRE_SAYI(v(r, 10)), CStr(v(r, 11)), _
+                IIf(Len(Trim$(CStr(v(r, 12)))) > 0, ATIL_HUCRE_SAYI(v(r, 12)), -1#))
         End If
     Next r
 End Function
@@ -345,14 +347,14 @@ Private Sub ATIL_KAYDET(ByVal sonuc As Object, ByVal tum As Object, ByVal oturum
     For Each il In ADM_ILLER()
         kap = kap + tum(CStr(il))(0).Count
     Next il
-    ReDim a(1 To kap, 1 To 11)
+    ReDim a(1 To kap, 1 To 12)
     ' Bu okumada sorgulanmayan sistemin satirlari korunur (yalniz yeni kural kaydi).
     If son >= 3 And CStr(ws.Range("A1").Value2) = "ATIL2" Then
-        eski = ws.Range("A3:K" & son).Value2
+        eski = ws.Range("A3:L" & son).Value2
         For r = 1 To UBound(eski, 1)
             If Len(CStr(eski(r, 1))) > 0 And Not oturumlar.Exists(CStr(eski(r, 1))) Then
                 n = n + 1
-                For c = 1 To 11: a(n, c) = eski(r, c): Next c
+                For c = 1 To 12: a(n, c) = eski(r, c): Next c
             End If
         Next r
     End If
@@ -369,6 +371,7 @@ Private Sub ATIL_KAYDET(ByVal sonuc As Object, ByVal tum As Object, ByVal oturum
                         o = sonuc(CStr(k))
                         a(n, 4) = CStr(o(0)): a(n, 5) = CDbl(o(1)): a(n, 6) = CDbl(o(2)): a(n, 7) = CDbl(o(3))
                         If UBound(o) >= 4 Then a(n, 11) = CStr(o(4))
+                        If UBound(o) >= 5 Then a(n, 12) = CDbl(o(5))
                     Else
                         a(n, 4) = vbNullString: a(n, 5) = 0#: a(n, 6) = 0#: a(n, 7) = 0#
                     End If
@@ -398,7 +401,8 @@ Private Sub ATIL_KAYDET(ByVal sonuc As Object, ByVal tum As Object, ByVal oturum
     ws.Range("A2:J2").Value2 = Array("Sistem", "ÜY", "Malzeme", "Giriþler (24 ay)", "Eski giriþ", "Son 6 ay sarf", "Son sarf", _
         "SAP stoðu", "Son stok", "Son stok tarihi")
     ws.Range("K2").Value2 = "Aylýk sarf (6 ay)"
-    If n > 0 Then ws.Range("A3").Resize(n, 11).Value2 = a
+    ws.Range("L2").Value2 = "24 aydan eski stok (okuma)"
+    If n > 0 Then ws.Range("A3").Resize(n, 12).Value2 = a
 End Sub
 
 '---------- ATIL STOK: SAP (MB51) ----------
@@ -677,10 +681,14 @@ Private Function ATIL_KATMAN_METIN(ByVal katman As Object, ByVal mal As String) 
     ATIL_KATMAN_METIN = t
 End Function
 
-' Eldeki stok FIFO ile girislere dagitilir (en yeni giris once kalir). 24 aydan eski giristen kalan (ya da
-' girisi bulunmayan) kisim ATIL; 21-24 ay 3 AY KALDI; 18-21 ay 6 AY KALDI. q(1) 6 ay, q(2) 3 ay, q(3) atil miktari.
+' Eldeki stok girislere dagitilir. 24 aydan eski giristen kalan (ya da girisi bulunmayan) kisim ATIL; 21-24 ay 3 AY KALDI;
+' 18-21 ay 6 AY KALDI. q(1) 6 ay, q(2) 3 ay, q(3) atil miktari.
+' eskiOkuma >= 0 (yeni kural kaydi): katmanlar SAP okumasinda butun hareketlerden kuruldu ("atil yalniz sarfla duser").
+'   Stok once okumadaki eski stoga (atil), sonra katmanlara eskiden yeniye dagitilir: iki okuma arasindaki stok azalisi
+'   (nedeni bilinmez: nakil de olabilir) atili dusurmez, en yeni katmandan duser. Sonraki SAP okumasi gercek hareketlerle duzeltir.
+' eskiOkuma < 0 (eski kayit): stok en yeni giristen baslayarak dagitilir.
 Private Function ATIL_YAS(ByVal stok As Double, ByVal girisler As String, ByVal eski As Double, ByRef q() As Double, _
-    ByRef gunMetin As String, ByRef girisMetin As String) As Long
+    ByRef gunMetin As String, ByRef girisMetin As String, Optional ByVal eskiOkuma As Double = -1) As Long
     Dim p As Variant, i As Long, j As Long, n As Long, t() As Double, m() As Double, tt As Double, mm As Double, k As Long
     Dim kalan As Double, al As Double, s24 As Double, s21 As Double, s18 As Double, enYeniAtil As Double, enEskiRisk As Double
     ReDim q(0 To 3)
@@ -708,6 +716,16 @@ Private Function ATIL_YAS(ByVal stok As Double, ByVal girisler As String, ByVal 
         t(j + 1) = tt: m(j + 1) = mm
     Next i
     kalan = stok
+    If eskiOkuma >= 0 Then
+        ' Okumadaki eski stok once (atil); kalan stok katmanlara eskiden yeniye (dizi yeni -> eski oldugundan tersine cevrilir).
+        al = eskiOkuma
+        If al > kalan Then al = kalan
+        If al > 0.0000001 Then q(3) = q(3) + al: kalan = kalan - al: If eski > enYeniAtil Then enYeniAtil = eski
+        For i = 0 To (n \ 2) - 1
+            tt = t(i): t(i) = t(n - 1 - i): t(n - 1 - i) = tt
+            mm = m(i): m(i) = m(n - 1 - i): m(n - 1 - i) = mm
+        Next i
+    End If
     For i = 0 To n - 1
         If kalan <= 0.0000001 Then Exit For
         If m(i) > 0 Then
@@ -930,7 +948,18 @@ Private Function ATIL_MB51(ByVal ses As Object, ByVal uy As String, ByRef mallar
     ses.FindById("wnd[0]/usr/ctxtLGORT-LOW").Text = vbNullString
     ses.FindById("wnd[0]/usr/ctxtLGORT-HIGH").Text = vbNullString
     On Error GoTo 0
-    ATIL_COKLU_PANO ses, "BWART", turler
+    If turler(LBound(turler)) = "*" Then
+        ' Butun hareket turleri: hareket turu secimi bosaltilir.
+        ses.FindById("wnd[0]/usr/btn%_BWART_%_APP_%-VALU_PUSH").Press: ATIL_BEKLE ses
+        ATIL_COKLU_SIL ses
+        ses.FindById("wnd[1]/tbar[0]/btn[8]").Press: ATIL_BEKLE ses
+        On Error Resume Next
+        ses.FindById("wnd[0]/usr/ctxtBWART-LOW").Text = vbNullString
+        ses.FindById("wnd[0]/usr/ctxtBWART-HIGH").Text = vbNullString
+        On Error GoTo 0
+    Else
+        ATIL_COKLU_PANO ses, "BWART", turler
+    End If
     bic = ATIL_SAP_BICIM(ses, "wnd[0]/usr/ctxtBUDAT-LOW")
     ses.FindById("wnd[0]/usr/ctxtBUDAT-LOW").Text = ATIL_TARIH_YAZ(bas, bic)
     ses.FindById("wnd[0]/usr/ctxtBUDAT-HIGH").Text = ATIL_TARIH_YAZ(son, bic)
@@ -1368,7 +1397,7 @@ Public Function ATIL_HESAPLA(ByRef bilgi As Variant) As Collection
             If o(0) > 0 Then bd = o(1) / o(0) Else bd = 0
             If kayit.Exists(CStr(k)) And ok > 0 Then
                 kr = kayit(CStr(k))
-                durum = ATIL_YAS(o(0), CStr(kr(1)), kr(2), q, gunMetin, girisMetin)
+                durum = ATIL_YAS(o(0), CStr(kr(1)), kr(2), q, gunMetin, girisMetin, kr(9))
                 tq = Array(0#, q(1), q(2), q(3))
                 tv = Array(0#, q(1) * bd, q(2) * bd, q(3) * bd)
                 risk = q(1) + q(2) + q(3)
@@ -1538,7 +1567,7 @@ Public Sub AKSORA_ATIL_KANIT()
     Else
         m = mal & vbCrLf & ilAd & " " & sis & " (" & uy & ")  •  Stok: 0" & vbCrLf & vbCrLf
     End If
-    durum = ATIL_YAS(stok, CStr(kr(1)), kr(2), q, gm, gi)
+    durum = ATIL_YAS(stok, CStr(kr(1)), kr(2), q, gm, gi, kr(9))
     s24 = CDbl(DateAdd("m", -24, Date)): s21 = CDbl(DateAdd("m", -21, Date)): s18 = CDbl(DateAdd("m", -18, Date))
     ' Girisler yeni -> eski; stok en yeni giristen baslayarak dagitilir (ATIL_YAS ile ayni).
     If Len(CStr(kr(1))) > 0 Then
@@ -1559,9 +1588,21 @@ Public Sub AKSORA_ATIL_KANIT()
             tt(j + 1) = a: mm(j + 1) = b
         Next i
     End If
-    m = m & "SON 24 AY GÝRÝÞLERÝ (yeni " & ChrW(8594) & " eski)  •  stokta kalan pay" & vbCrLf
+    If kr(9) >= 0 Then
+        ' Yeni kural: okumada 24 aydan eski stok (sarf / hurda / satisla azalmamis) once atil, katmanlar eskiden yeniye.
+        m = m & "24 AY ÖNCE DEPODA OLAN VE SARFLA AZALMAYAN STOK (nakiller yaþý deðiþtirmez): " & ADM_ADET(kr(9)) & " " & birim & _
+            "  " & ChrW(8594) & " ATIL" & vbCrLf
+        kalan = stok - application.Min(stok, kr(9))
+        For i = 0 To (n \ 2) - 1
+            a = tt(i): tt(i) = tt(n - 1 - i): tt(n - 1 - i) = a
+            b = mm(i): mm(i) = mm(n - 1 - i): mm(n - 1 - i) = b
+        Next i
+        m = m & "SON 24 AYIN GERÇEK GÝRÝÞLERÝ ve nakille gelen katmanlar (eski " & ChrW(8594) & " yeni)  •  stokta kalan pay" & vbCrLf
+    Else
+        m = m & "SON 24 AY GÝRÝÞLERÝ (yeni " & ChrW(8594) & " eski)  •  stokta kalan pay" & vbCrLf
+        kalan = stok
+    End If
     If n = 0 Then m = m & "  Giriþ yok." & vbCrLf
-    kalan = stok
     For i = 0 To n - 1
         al = mm(i)
         If al > kalan Then al = kalan
@@ -1591,8 +1632,14 @@ Public Sub AKSORA_ATIL_KANIT()
     m = m & vbCrLf & "SONUÇ: " & ATIL_DURUM_ADI(durum) & "   •   ATIL " & ADM_ADET(q(3)) & "  •  3 AY " & ADM_ADET(q(2)) & "  •  6 AY " & ADM_ADET(q(1)) & _
         IIf(Len(gm) > 0, "   •   " & gm, "") & vbCrLf
     m = m & "Son 6 ay sarf: " & ADM_ADET(CDbl(kr(3))) & IIf(kr(4) > 0, "  (son sarf " & Format$(CDate(Int(kr(4))), "dd.mm.yyyy") & ")", "") & vbCrLf & vbCrLf
-    m = m & "MB51: ÜY " & uy & ", ÝTü 101-106/501/561/301-306, " & Format$(DateAdd("m", -24, Date), "dd.mm.yyyy") & " - " & _
-        Format$(Date, "dd.mm.yyyy") & " (311 depo transferi giriþ sayýlmaz)."
+    If kr(9) >= 0 Then
+        m = m & "MB51: ÜY " & uy & ", bütün hareketler, " & Format$(DateAdd("m", -24, Date), "dd.mm.yyyy") & " - " & Format$(Date, "dd.mm.yyyy") & _
+            ". Atýl yalnýz sarf (201-292), hurda (551-556) ve satýþla (601) düþer; nakil / depo aktarýmý / ters kayýt yaþý deðiþtirmez; " & _
+            "yeni giriþ yalnýz 101 / 105 / 501 / 561 (nakil sipariþinin 101 giriþi hariç)."
+    Else
+        m = m & "MB51: ÜY " & uy & ", ÝTü 101-106/501/561/301-306, " & Format$(DateAdd("m", -24, Date), "dd.mm.yyyy") & " - " & _
+            Format$(Date, "dd.mm.yyyy") & " (311 depo transferi giriþ sayýlmaz). Eski kural kaydý: ATIL STOK'ta SAP'DEN OKU ile yenileyin."
+    End If
     If kart Then AKSORA_BEKLE_KAPAT
     MsgBox m, vbInformation, "AKSORA | ATIL KANIT"
     Exit Sub
@@ -2277,17 +2324,225 @@ Private Sub ATIL_TABLO_BICIM(ByVal ws As Worksheet, ByVal a1 As Long, ByVal r As
     ATIL_DURUM_RENK ws.Range(ws.Cells(a1, 11), ws.Cells(r, 11))
 End Sub
 
-' Bir sistemin bes uretim yeri. Her uretim yerinde: 1) son 24 ayin girisleri (kendi stogu), 2) stogu bu girislerden
-' fazla olanlarda 24-60 ay onceki son giris, 3) son 6 ay sarfi (sistemin tum malzemeleri; transfer onerisi icin).
+' Bir sistemin bes uretim yeri. Her uretim yerinde: 1) son 24 ayin butun hareketleri (sistemin tum malzemeleri), 3) son 6 ay
+' sarfi; sonra katmanlar bes uretim yeri birlikte (ATIL_SIMULE: atil yalniz sarfla duser, nakil yasi tasir); 2) eski stogu
+' olanlarda 24-60 ay onceki son giris.
 ' Basarida bos, hatada "adim | hata" doner (diger sistem etkilenmez).
+'---------- ATIL STOK: "atil yalniz sarfla duser" katman hesabi ----------
+' MB51 hareket sinifi. G gercek giris (101 nakil siparisi girisi ise havuzdan gelir), GI giris iptali,
+' S sarf / hurda / satis ve iptalleri (atili yalniz bunlar dusurur), T nakil: uretim yerleri arasi, depo yerleri arasi,
+' nakil siparisi (351 / 641-646), ozel stok (411-416), durum degisikligi; D diger (envanter farki vb.).
+Private Function ATIL_HAREKET_SINIF(ByVal itu As String) As String
+    Select Case Trim$(itu)
+        Case "101", "105", "501", "561": ATIL_HAREKET_SINIF = "G"
+        Case "102", "106", "502", "562": ATIL_HAREKET_SINIF = "GI"
+        Case "201", "202", "221", "222", "241", "242", "261", "262", "281", "282", "291", "292", _
+             "551", "552", "553", "554", "555", "556", "601", "602": ATIL_HAREKET_SINIF = "S"
+        Case "301", "302", "303", "304", "305", "306", "309", "310", "311", "312", "313", "314", "315", "316", _
+             "321", "322", "323", "324", "325", "326", "331", "332", "333", "334", "335", "336", "341", "342", "343", "344", _
+             "349", "350", "351", "352", "411", "412", "413", "414", "415", "416", "641", "642", "643", "644", "645", "646"
+            ATIL_HAREKET_SINIF = "T"
+        Case Else: ATIL_HAREKET_SINIF = "D"
+    End Select
+End Function
+
+' Katman listesi: Collection of Array(tarih, miktar), tarihe gore artan. Tarih 0 = 24 ay penceresinden once depoda olan stok.
+Private Sub ATIL_KAT_EKLE(ByVal c As Collection, ByVal t As Double, ByVal q As Double)
+    Dim i As Long
+    If q <= 0.0000001 Then Exit Sub
+    For i = c.Count To 1 Step -1
+        If c(i)(0) = t Then
+            q = q + c(i)(1): c.Remove i
+            If i > c.Count Then c.Add Array(t, q) Else c.Add Array(t, q), , i
+            Exit Sub
+        ElseIf c(i)(0) < t Then
+            If i = c.Count Then c.Add Array(t, q) Else c.Add Array(t, q), , , i
+            Exit Sub
+        End If
+    Next i
+    If c.Count = 0 Then c.Add Array(t, q) Else c.Add Array(t, q), , 1
+End Sub
+
+' q kadar katman alir (eskiden = True: en eski katmandan, False: en yeniden). Alinanlar 'alinan'a eklenir (Nothing: atilir).
+Private Function ATIL_KAT_AL(ByVal c As Collection, ByVal q As Double, ByVal eskiden As Boolean, ByVal alinan As Collection) As Double
+    Dim i As Long, a As Double, x As Variant
+    Do While q > 0.0000001 And c.Count > 0
+        If eskiden Then i = 1 Else i = c.Count
+        x = c(i)
+        a = x(1)
+        If a > q Then a = q
+        c.Remove i
+        If x(1) - a > 0.0000001 Then
+            If c.Count = 0 Then
+                c.Add Array(x(0), x(1) - a)
+            ElseIf eskiden Then
+                c.Add Array(x(0), x(1) - a), , 1
+            Else
+                c.Add Array(x(0), x(1) - a)
+            End If
+        End If
+        If Not alinan Is Nothing Then ATIL_KAT_EKLE alinan, x(0), a
+        q = q - a: ATIL_KAT_AL = ATIL_KAT_AL + a
+    Loop
+End Function
+
+Private Function ATIL_KOLEKSIYON(ByVal d As Object, ByVal k As String) As Collection
+    If Not d.Exists(k) Then d.Add k, New Collection
+    Set ATIL_KOLEKSIYON = d(k)
+End Function
+
+' Bir sistemin (CDP / EPP) bes uretim yeri birlikte: 24 ay penceresinin basindaki stok (= bugunku stok - penceredeki net hareket)
+' eski katmandir (tarih 0). Hareketler tarih sirasiyla islenir: gercek giris yeni katman acar; sarf / hurda / satis en eski
+' katmandan duser (iptali geri getirir); nakil cikisi en eski katmani havuza koyar, nakil girisi (nakil siparisinin 101'i dahil)
+' havuzdan tarihiyle alir: atil malzeme nakille baska ile / depoya gitse de atil kalir. Diger cikis en yeni katmandan duser,
+' diger giris eski katman sayilir. Sonda katman toplami bugunku stoga esitlenir (fark en yeni katmandan / eski katmana).
+' satlar: UY -> Collection of Array(malzeme, tarih, miktar, ITu, depo, degerleme). sonucK(UY|malzeme) = Array(katman metni, eski stok)
+Private Sub ATIL_SIMULE(ByVal sis As String, ByVal tum As Object, ByVal satlar As Object, ByVal sonucK As Object, ByRef bilgi As String)
+    Dim il As Variant, uy As String, s As Object, k As Variant, x As Variant, ev() As Variant, anah() As String, idx() As Long
+    Dim n As Long, i As Long, net As Object, kat As Object, havuz As Object, tuk As Object, c As Collection, tmp As Collection
+    Dim q As Double, sinif As String, faz As String, stk As Double, top As Double, t As String, eskiQ As Double, y As Variant
+    Dim duzelt As Long, nTasi As Long, nSto As Long, pk As String, al As Double, mevcut As Object, kk As String
+    Set net = CreateObject("Scripting.Dictionary"): net.CompareMode = vbTextCompare
+    Set kat = CreateObject("Scripting.Dictionary"): kat.CompareMode = vbTextCompare
+    Set havuz = CreateObject("Scripting.Dictionary"): havuz.CompareMode = vbTextCompare
+    Set tuk = CreateObject("Scripting.Dictionary"): tuk.CompareMode = vbTextCompare
+    Set mevcut = CreateObject("Scripting.Dictionary"): mevcut.CompareMode = vbTextCompare
+    For Each il In satlar.keys
+        For Each x In satlar(il)
+            If ATIL_KAPSAM_MI(CStr(il), CStr(x(4))) And Not ATIL_PARTI_DISI(CStr(x(5))) Then n = n + 1
+        Next x
+    Next il
+    If n > 0 Then
+        ReDim ev(1 To n): ReDim anah(1 To n): ReDim idx(1 To n)
+        n = 0
+        For Each il In satlar.keys
+            For Each x In satlar(il)
+                If ATIL_KAPSAM_MI(CStr(il), CStr(x(4))) And Not ATIL_PARTI_DISI(CStr(x(5))) Then
+                    n = n + 1: q = CDbl(x(2)): sinif = ATIL_HAREKET_SINIF(CStr(x(3)))
+                    kk = CStr(il) & "|" & CStr(x(0))
+                    net(kk) = ATIL_DS(net, kk) + q
+                    ' Ayni gun: once nakil cikislari (havuz dolsun), sonra diger cikislar, girisler, nakil girisleri, iadeler.
+                    If sinif = "T" And q < 0 Then
+                        faz = "0"
+                    ElseIf q < 0 Then
+                        faz = "1"
+                    ElseIf sinif = "G" Then
+                        faz = "2"
+                    ElseIf sinif = "T" Then
+                        faz = "3"
+                    Else
+                        faz = "4"
+                    End If
+                    ev(n) = Array(kk, CStr(x(0)), CDbl(x(1)), q, sinif, Trim$(CStr(x(3))))
+                    anah(n) = Format$(Int(CDbl(x(1))), "000000") & faz & Format$(n, "0000000")
+                    idx(n) = n
+                End If
+            Next x
+        Next il
+        If n > 1 Then Y_SIRALA anah, idx, 1, n
+    End If
+    ' Baslangic: penceredeki net hareketten onceki stok eski katman (tarih 0).
+    For Each il In ADM_ILLER()
+        uy = AKSORA_IL_TESIS(CStr(il), sis)
+        Set s = tum(CStr(il))(0)
+        For Each k In s.keys
+            If Left$(CStr(k), Len(uy) + 1) = uy & "|" Then mevcut(CStr(k)) = CDbl(s(k)(0))
+        Next k
+    Next il
+    For Each k In net.keys
+        If Not mevcut.Exists(CStr(k)) Then mevcut(CStr(k)) = 0#
+    Next k
+    For Each k In mevcut.keys
+        Set c = ATIL_KOLEKSIYON(kat, CStr(k))
+        q = mevcut(k) - ATIL_DS(net, CStr(k))
+        If q > 0.0000001 Then ATIL_KAT_EKLE c, 0#, q
+    Next k
+    For i = 1 To n
+        If (i And 2047) = 0 Then AKSORA_BEKLE_NABIZ
+        x = ev(idx(i))
+        Set c = ATIL_KOLEKSIYON(kat, CStr(x(0)))
+        pk = sis & "|" & CStr(x(1))
+        q = CDbl(x(3))
+        Select Case CStr(x(4))
+            Case "G", "GI"
+                If q > 0 Then
+                    al = 0
+                    ' Nakil siparisi (351 -> 101): giris yeni degil, cikan katmanlar tarihiyle gelir.
+                    If CStr(x(5)) = "101" And havuz.Exists(pk) Then
+                        Set tmp = New Collection
+                        al = ATIL_KAT_AL(havuz(pk), q, True, tmp)
+                        For Each y In tmp: ATIL_KAT_EKLE c, CDbl(y(0)), CDbl(y(1)): Next y
+                        If al > 0.0000001 Then nSto = nSto + 1
+                    End If
+                    ATIL_KAT_EKLE c, CDbl(x(2)), q - al
+                Else
+                    ATIL_KAT_AL c, -q, False, Nothing
+                End If
+            Case "S"
+                If q < 0 Then
+                    ATIL_KAT_AL c, -q, True, ATIL_KOLEKSIYON(tuk, CStr(x(0)))
+                Else
+                    Set tmp = New Collection
+                    al = ATIL_KAT_AL(ATIL_KOLEKSIYON(tuk, CStr(x(0))), q, True, tmp)
+                    For Each y In tmp: ATIL_KAT_EKLE c, CDbl(y(0)), CDbl(y(1)): Next y
+                    ATIL_KAT_EKLE c, 0#, q - al
+                End If
+            Case "T"
+                If q < 0 Then
+                    ATIL_KAT_AL c, -q, True, ATIL_KOLEKSIYON(havuz, pk)
+                Else
+                    Set tmp = New Collection
+                    al = ATIL_KAT_AL(ATIL_KOLEKSIYON(havuz, pk), q, True, tmp)
+                    For Each y In tmp: ATIL_KAT_EKLE c, CDbl(y(0)), CDbl(y(1)): Next y
+                    ATIL_KAT_EKLE c, 0#, q - al
+                    nTasi = nTasi + 1
+                End If
+            Case Else
+                If q < 0 Then ATIL_KAT_AL c, -q, False, Nothing Else ATIL_KAT_EKLE c, 0#, q
+        End Select
+    Next i
+    ' Sonuc: katman toplami bugunku stoga esitlenir; tarih 0 olanlar eski stok, digerleri katman metni.
+    For Each k In mevcut.keys
+        stk = mevcut(k)
+        If stk > 0.0000001 Then
+            Set c = kat(CStr(k))
+            top = 0
+            For Each y In c: top = top + CDbl(y(1)): Next y
+            If top > stk + 0.0005 Then
+                ATIL_KAT_AL c, top - stk, False, Nothing: duzelt = duzelt + 1
+            ElseIf top < stk - 0.0005 Then
+                ATIL_KAT_EKLE c, 0#, stk - top: duzelt = duzelt + 1
+            End If
+            t = vbNullString: eskiQ = 0
+            For Each y In c
+                If CDbl(y(0)) < 1 Then
+                    eskiQ = eskiQ + CDbl(y(1))
+                Else
+                    t = t & IIf(Len(t) > 0, ";", "") & Format$(CDate(Int(CDbl(y(0)))), "yyyymmdd") & "=" & Trim$(Str$(Round(CDbl(y(1)), 6)))
+                End If
+            Next y
+            sonucK(CStr(k)) = Array(t, eskiQ)
+        End If
+    Next k
+    bilgi = n & " hareket, " & nTasi & " nakil giriþi tarihiyle taþýndý, " & nSto & " nakil sipariþi giriþi (351 > 101) yeni sayýlmadý, " & _
+        duzelt & " kalemde stok farký eþitlendi"
+End Sub
+
+
 Private Function ATIL_SISTEM_OKU(ByVal ses As Object, ByVal sis As String, ByVal tum As Object, ByVal sonuc As Object, _
     ByVal bugun As Date, ByRef adet As Long, ByVal toplam As Long) As String
     Dim il As Variant, s As Object, k As Variant, uy As String, adim As String, birlesim As Object, kendi As Object, kalan As Object
-    Dim mallar() As String, sat As Collection, x As Variant, katman As Object, gun As Object, eski As Object, sarf As Object, son6 As Object
-    Dim g As Double, gk As String, toplamR As Double, y As Variant, tGiris() As String, tSarf() As String, stokT As Date
-    Dim aylar As Object
+    Dim mallar() As String, sat As Collection, x As Variant, gun As Object, eski As Object, sarf As Object, son6 As Object
+    Dim g As Double, gk As String, tGiris() As String, tSarf() As String, tHep() As String, stokT As Date
+    Dim aylar As Object, satlar As Object, kendiU As Object, sarfU As Object, son6U As Object, aylarU As Object, sonucK As Object
+    Dim t As String, sb As String
     On Error GoTo Hata
-    tGiris = ATIL_GIRIS_TUR(): tSarf = ATIL_SARF_TUR()
+    tGiris = ATIL_GIRIS_TUR(): tSarf = ATIL_SARF_TUR(): tHep = Split("*", ",")
+    Set satlar = CreateObject("Scripting.Dictionary"): satlar.CompareMode = vbTextCompare
+    Set kendiU = CreateObject("Scripting.Dictionary"): kendiU.CompareMode = vbTextCompare
+    Set sarfU = CreateObject("Scripting.Dictionary"): sarfU.CompareMode = vbTextCompare
+    Set son6U = CreateObject("Scripting.Dictionary"): son6U.CompareMode = vbTextCompare
+    Set aylarU = CreateObject("Scripting.Dictionary"): aylarU.CompareMode = vbTextCompare
     Set birlesim = CreateObject("Scripting.Dictionary"): birlesim.CompareMode = vbTextCompare
     For Each il In ADM_ILLER()
         uy = AKSORA_IL_TESIS(CStr(il), sis)
@@ -2303,62 +2558,26 @@ Private Function ATIL_SISTEM_OKU(ByVal ses As Object, ByVal sis As String, ByVal
         For Each k In s.keys
             If Left$(CStr(k), Len(uy) + 1) = uy & "|" Then kendi(Mid$(CStr(k), Len(uy) + 2)) = True
         Next k
-        Set katman = CreateObject("Scripting.Dictionary"): katman.CompareMode = vbTextCompare
-        Set eski = CreateObject("Scripting.Dictionary"): eski.CompareMode = vbTextCompare
         Set sarf = CreateObject("Scripting.Dictionary"): sarf.CompareMode = vbTextCompare
         Set son6 = CreateObject("Scripting.Dictionary"): son6.CompareMode = vbTextCompare
         Set aylar = CreateObject("Scripting.Dictionary"): aylar.CompareMode = vbTextCompare
-        ' 1) son 24 ay girisleri
+        kendiU.Add uy, kendi: sarfU.Add uy, sarf: son6U.Add uy, son6: aylarU.Add uy, aylar
+        ' 1) son 24 ayin butun hareketleri (sistemin butun malzemeleri: baska ilden nakille gelen / giden katmanlar icin)
         If AKSORA_ADMIN_IPTAL Then Err.Raise vbObjectError + 2350, , "Kullanýcý durdurdu."
-        If kendi.Count > 0 Then
-            adim = sis & " " & uy & " (" & Y_IL_ADI(CStr(il)) & ") 1/3: giriþler 24 ay, " & kendi.Count & " malzeme"
+        Set sat = New Collection
+        If birlesim.Count > 0 Then
+            adim = sis & " " & uy & " (" & Y_IL_ADI(CStr(il)) & ") 1/3: bütün hareketler 24 ay, " & birlesim.Count & " malzeme"
             ATIL_ADIM 0.03 + 0.92 * adet / toplam, adim
-            mallar = ATIL_DIZI(kendi)
-            ' Girisler ilin stok verisi tarihine kadar: sonraki girisler stokta yok (stok artisi KARSILASTIR'da katman olur).
+            mallar = ATIL_DIZI(birlesim)
+            ' Hareketler ilin stok verisi tarihine kadar (sonraki hareketler stokta yok).
             stokT = CDate(Int(tum(CStr(il))(1)))
             If stokT <= 0 Or stokT > bugun Then stokT = bugun
-            Set sat = ATIL_MB51(ses, uy, mallar, DateAdd("m", -24, stokT), stokT, sis & " " & uy & " 1/3", tGiris)
-            ' Yuzlerce malzemede 24 ay boyunca hic giris gelmemesi gercek degil (gizli filtre / yetki): kayit bozulmasin.
-            If kendi.Count >= 30 And sat.Count * 50 < kendi.Count Then Err.Raise vbObjectError + 2352, , _
-                "MB51 " & kendi.Count & " malzeme için son 24 ayda neredeyse hiç giriþ döndürmedi (" & sat.Count & " satýr; SAP seçim ekranýnda gizli filtre ya da yetki). Önceki kayýt korundu; ayrýntý AKSORA_SAP_TESHIS.txt"
-            For Each x In sat
-                If ATIL_KAPSAM_MI(uy, CStr(x(4))) And Not ATIL_PARTI_DISI(CStr(x(5))) Then
-                    g = ATIL_GIRIS_KATKI(CStr(x(3)), CDbl(x(2)))
-                    If g <> 0 Then
-                        If Not katman.Exists(CStr(x(0))) Then katman.Add CStr(x(0)), CreateObject("Scripting.Dictionary")
-                        Set gun = katman(CStr(x(0)))
-                        gk = Format$(CDate(x(1)), "yyyymmdd")
-                        gun(gk) = ATIL_DS(gun, gk) + g
-                    End If
-                End If
-            Next x
+            Set sat = ATIL_MB51(ses, uy, mallar, DateAdd("m", -24, stokT), stokT, sis & " " & uy & " 1/3", tHep)
+            ' Yuzlerce malzemede 24 ay boyunca hic hareket gelmemesi gercek degil (gizli filtre / yetki): kayit bozulmasin.
+            If kendi.Count >= 30 And sat.Count * 20 < kendi.Count Then Err.Raise vbObjectError + 2352, , _
+                "MB51 " & kendi.Count & " malzeme için son 24 ayda neredeyse hiç hareket döndürmedi (" & sat.Count & " satýr; SAP seçim ekranýnda gizli filtre ya da yetki). Önceki kayýt korundu; ayrýntý AKSORA_SAP_TESHIS.txt"
         End If
-        adet = adet + 1
-        ' 2) stogu 24 ay girislerinden fazla olanlar: 24-60 ay onceki son giris
-        Set kalan = CreateObject("Scripting.Dictionary"): kalan.CompareMode = vbTextCompare
-        For Each k In kendi.keys
-            toplamR = 0
-            If katman.Exists(CStr(k)) Then
-                For Each y In katman(CStr(k)).items
-                    toplamR = toplamR + CDbl(y)
-                Next y
-            End If
-            If s(uy & "|" & CStr(k))(0) > toplamR + 0.0005 Then kalan(CStr(k)) = True
-        Next k
-        If kalan.Count > 0 Then
-            If AKSORA_ADMIN_IPTAL Then Err.Raise vbObjectError + 2350, , "Kullanýcý durdurdu."
-            adim = sis & " " & uy & " (" & Y_IL_ADI(CStr(il)) & ") 2/3: eski giriþler 2-5 yýl, " & kalan.Count & " malzeme"
-            ATIL_ADIM 0.03 + 0.92 * adet / toplam, adim
-            mallar = ATIL_DIZI(kalan)
-            Set sat = ATIL_MB51(ses, uy, mallar, DateAdd("m", -60, bugun), DateAdd("m", -24, bugun) - 1, sis & " " & uy & " 2/3", tGiris)
-            For Each x In sat
-                If ATIL_KAPSAM_MI(uy, CStr(x(4))) And Not ATIL_PARTI_DISI(CStr(x(5))) Then
-                    If ATIL_GIRIS_KATKI(CStr(x(3)), CDbl(x(2))) > 0 Then
-                        If CDbl(x(1)) > ATIL_DS(eski, CStr(x(0))) Then eski(CStr(x(0))) = CDbl(x(1))
-                    End If
-                End If
-            Next x
-        End If
+        satlar.Add uy, sat
         adet = adet + 1
         ' 3) son 6 ay sarfi (yuklenici dahil; diger illerin talebi)
         If birlesim.Count > 0 Then
@@ -2380,13 +2599,49 @@ Private Function ATIL_SISTEM_OKU(ByVal ses As Object, ByVal sis As String, ByVal
             Next x
         End If
         adet = adet + 1
+    Next il
+    ' Katmanlar: bes uretim yeri birlikte (nakil yasi tasir; atil yalniz sarf / hurda / satisla duser).
+    adim = sis & ": atýl katmanlarý hesaplanýyor (yalnýz sarf atýlý düþürür, nakil yaþý taþýr)"
+    ATIL_ADIM 0.03 + 0.92 * adet / toplam, adim
+    Set sonucK = CreateObject("Scripting.Dictionary"): sonucK.CompareMode = vbTextCompare
+    ATIL_SIMULE sis, tum, satlar, sonucK, sb
+    AKSORA_SAP_TESHIS_YAZ "Atýl " & sis & " katman | " & sb
+    For Each il In ADM_ILLER()
+        uy = AKSORA_IL_TESIS(CStr(il), sis)
+        Set kendi = kendiU(uy): Set sarf = sarfU(uy): Set son6 = son6U(uy): Set aylar = aylarU(uy)
+        Set eski = CreateObject("Scripting.Dictionary"): eski.CompareMode = vbTextCompare
+        ' 2) eski stogu olanlar: 24-60 ay onceki son giris (ekranda "en yeni atil giris" icin)
+        Set kalan = CreateObject("Scripting.Dictionary"): kalan.CompareMode = vbTextCompare
         For Each k In kendi.keys
-            sonuc(uy & "|" & CStr(k)) = Array(ATIL_KATMAN_METIN(katman, CStr(k)), ATIL_DS(eski, CStr(k)), ATIL_DS(sarf, CStr(k)), _
-                ATIL_DS(son6, CStr(k)), ATIL_AY_METIN(aylar, CStr(k)))
+            gk = uy & "|" & CStr(k)
+            If sonucK.Exists(gk) Then
+                If sonucK(gk)(1) > 0.0005 Then kalan(CStr(k)) = True
+            End If
+        Next k
+        If kalan.Count > 0 Then
+            If AKSORA_ADMIN_IPTAL Then Err.Raise vbObjectError + 2350, , "Kullanýcý durdurdu."
+            adim = sis & " " & uy & " (" & Y_IL_ADI(CStr(il)) & ") 2/3: eski giriþler 2-5 yýl, " & kalan.Count & " malzeme"
+            ATIL_ADIM 0.03 + 0.92 * adet / toplam, adim
+            mallar = ATIL_DIZI(kalan)
+            Set sat = ATIL_MB51(ses, uy, mallar, DateAdd("m", -60, bugun), DateAdd("m", -24, bugun) - 1, sis & " " & uy & " 2/3", tGiris)
+            For Each x In sat
+                If ATIL_KAPSAM_MI(uy, CStr(x(4))) And Not ATIL_PARTI_DISI(CStr(x(5))) Then
+                    If ATIL_GIRIS_KATKI(CStr(x(3)), CDbl(x(2))) > 0 Then
+                        If CDbl(x(1)) > ATIL_DS(eski, CStr(x(0))) Then eski(CStr(x(0))) = CDbl(x(1))
+                    End If
+                End If
+            Next x
+        End If
+        adet = adet + 1
+        For Each k In kendi.keys
+            gk = uy & "|" & CStr(k)
+            t = vbNullString: g = 0
+            If sonucK.Exists(gk) Then t = CStr(sonucK(gk)(0)): g = CDbl(sonucK(gk)(1))
+            sonuc(gk) = Array(t, ATIL_DS(eski, CStr(k)), ATIL_DS(sarf, CStr(k)), ATIL_DS(son6, CStr(k)), ATIL_AY_METIN(aylar, CStr(k)), g)
         Next k
         For Each k In sarf.keys
             If Not kendi.Exists(CStr(k)) And ATIL_DS(sarf, CStr(k)) > 0 Then _
-                sonuc(uy & "|" & CStr(k)) = Array(vbNullString, 0#, ATIL_DS(sarf, CStr(k)), ATIL_DS(son6, CStr(k)), ATIL_AY_METIN(aylar, CStr(k)))
+                sonuc(uy & "|" & CStr(k)) = Array(vbNullString, 0#, ATIL_DS(sarf, CStr(k)), ATIL_DS(son6, CStr(k)), ATIL_AY_METIN(aylar, CStr(k)), 0#)
         Next k
     Next il
     Exit Function

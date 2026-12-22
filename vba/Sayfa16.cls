@@ -1,12 +1,11 @@
-VERSION 1.0 CLASS
-BEGIN
-  MultiUse = -1  'True
-END
 Attribute VB_Name = "Sayfa16"
+Attribute VB_Base = "0{00020820-0000-0000-C000-000000000046}"
 Attribute VB_GlobalNameSpace = False
 Attribute VB_Creatable = False
 Attribute VB_PredeclaredId = True
 Attribute VB_Exposed = True
+Attribute VB_TemplateDerived = False
+Attribute VB_Customizable = True
 Option Explicit
 
 Private mOzetCalisiyor As Boolean
@@ -18,7 +17,7 @@ Private Sub Worksheet_Activate()
     AKSORA_V13_GORUNUM Me
     Exit Sub
 Hata:
-    MsgBox "Arama ekraný açýlamadý: " & Err.Description, vbExclamation, "AKSORA"
+    MsgBox ("Arama ekran" & ChrW$(305) & " a" & ChrW$(231) & ChrW$(305) & "lamad" & ChrW$(305) & ": ") & Err.Description, vbExclamation, "AKSORA"
 End Sub
 
 Private Sub Worksheet_Change(ByVal Target As Range)
@@ -43,7 +42,7 @@ Private Sub Worksheet_Change(ByVal Target As Range)
 Hata:
     hataMetni = Err.Description
     application.EnableEvents = olay
-    MsgBox "Arama ekraný: " & hataMetni, vbExclamation, "AKSORA"
+    MsgBox ("Arama ekran" & ChrW$(305) & ": ") & hataMetni, vbExclamation, "AKSORA"
 End Sub
 
 
@@ -54,7 +53,7 @@ Private Sub Worksheet_Calculate()
     If Not application.EnableEvents Or mOzetCalisiyor Then Exit Sub
     If Not (ActiveSheet Is Me) Then Exit Sub
     On Error GoTo Hata
-    son = Me.Cells(Me.Rows.Count, "D").End(xlUp).Row
+    son = AKSORA_SON_SATIR(Me, "D")
     imza = "BOS"
     If son >= 13 Then
         Set gorunen = AKSORA_V13_GORUNEN_SATIRLAR(Me, son)
@@ -72,7 +71,7 @@ Hata:
     hataMetni = Err.Description
     mOzetCalisiyor = False
     mSonGorunen = ""
-    MsgBox "Arama özeti güncellenemedi: " & hataMetni, vbExclamation, "AKSORA"
+    MsgBox ("Arama " & ChrW$(246) & "zeti g" & ChrW$(252) & "ncellenemedi: ") & hataMetni, vbExclamation, "AKSORA"
 End Sub
 
 

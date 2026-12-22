@@ -1067,3 +1067,17 @@ AKSORA\KAYITLAR           AKSORA_SAP_TESHIS.txt, AKSORA_BIRIM/TASARIM_ONCESI_* y
   eklenmiş, AKSORA_EKRAN_GORUNTULERI grup = Choose(..6 seçenek) → 7. grupta Null → String'e atama, döngüde On Error dışında.
   Sıra artık birim numarasıyla: 0 giriş, 1 Malzeme, 2 Şebeke (S_, SEBEKE IL SECIM, İHTİYAÇ_BUL), 3 Yatırım, 4 Müşteri, 5 İlçe,
   6 Admin; listede olmayan grup "9 DIGER". Sayfa AKSORA_SAYFA ile bulunur (yoksa atlanır); her sayfadan sonra EnableEvents=False.
+## 22.12.2026 - ATIL YENİ KURAL: "atıl yalnız sarfla düşer" (kullanıcı onayı)
+- Sebep: holding ZMM040 listesiyle fark. Rize 1000007403 trafoda AKSORA'nın "giriş"leri MB51'deki 351 (nakil siparişi) günleriyle
+  aynıydı: depolar arası nakil siparişinin 101 girişi yeni giriş sayılıp yaş sıfırlanıyordu. Ayrıca iller arası transfer (301-306)
+  alan ilde yaşı sıfırlıyor, gönderende atılı "bitmiş" gösteriyordu.
+- Yeni: ATIL_SISTEM_OKU 1/3 sorgusu MB51 BÜTÜN hareket türleri (BWART boş; ATIL_MB51 turler "*"), sistemin bütün malzemeleri
+  (birlesim), 24 ay. ATIL_SIMULE (5 üretim yeri birlikte): pencere başı stok = bugünkü stok - net hareket = eski katman (tarih 0).
+  Sınıflar (ATIL_HAREKET_SINIF): G 101/105/501/561 yeni katman (101, nakil havuzunda aynı malzeme varsa havuzdan = 351>101 nakil);
+  GI iptal en yeniden; S sarf 201-292, hurda 551-556, satış 601-602: çıkış en eskiden (atılı yalnız bunlar düşürür), iptali geri;
+  T nakil 301-316, 321-350, 351/352, 411-416, 641-646: çıkış en eski katmanı havuza (sistem|malzeme), giriş havuzdan tarihiyle;
+  D diğer: çıkış en yeniden, giriş eski katman. Sonda toplam stoğa eşitlenir. Kayıt _ATIL L sütunu "24 aydan eski stok (okuma)".
+- ATIL_YAS eskiOkuma >= 0: stok önce eski stoğa (atıl), sonra katmanlara eskiden yeniye: iki okuma arasındaki stok azalışı atılı
+  düşürmez (en yeni katmandan). L boş = eski kural kaydı (eski dağıtım). Kanıt penceresi yeni kuralı anlatır.
+- 2/3 (eski giriş tarihi) artık katmandan sonra, eski stoğu olanlar için. tools/atil_sim_test.py: Python karşılığı ve 3 senaryo.
+- Kullanıcı ATIL STOK > SAP'DEN OKU (MB51) yapmalı (sorgu bütün hareketler: daha uzun sürebilir).
