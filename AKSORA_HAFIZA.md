@@ -1085,3 +1085,11 @@ AKSORA\KAYITLAR           AKSORA_SAP_TESHIS.txt, AKSORA_BIRIM/TASARIM_ONCESI_* y
   error / istemcilerinden ayrılmış"). Artık 1/3 sorgusu ATIL_HAREKET_TUR (giriş+iptal, sarf, hurda 551-556, satış 601/602, iller arası
   301-306, nakil siparişi 351/352, 641-646) ve 24 ay dört 6 aylık parçada. 311-350 / 411-416 okunmaz (üretim yeri toplamı değişmez;
   kapsam dışı depodan gelen pay sondaki eşitlemeyle eski sayılır).
+- 22.12.2026 düzeltme 2 (atıl 82,17 M TL çıktı, holdingle çelişti): nakil siparişi havuzu kapsam dışı depolara (PB01-07, G004)
+  giden 351'lerle doluyor, sonraki GERÇEK 101 satın almaları "nakil" sayıp eski tarih veriyordu (EPP 39.396, CDP 34.212 eşleşme).
+  Ayrıca aynı gün çıkışlar girişlerden önce işlenip boşa düşüyor, fark sonda "eski" ekleniyordu. Kullanıcının MB51 dökümüyle
+  (1000008255 recloser, 1000007003 kablo, EPP 7051-7055) doğrulandı. Yeni ATIL_SIMULE: gün gün sabit sıra
+  0 "nakil stokuna" satırı (alıcı ÜY, depo boş, 351+) alıcıda bekleyen nakil; 1 girişler (101 önce bekleyenden = nakil siparişi
+  girişi, kalanı gerçek); 2 nakil çıkışları havuza (60 gün); 3 nakil girişleri / nakil 101'leri havuzdan (boşsa giriş tarihi);
+  4 sarf en eskiden, iptal en yeniden. Kapsam dışı depo girişleri havuzdan düşer. Fark sonda son giriş tarihiyle eşitlenir.
+  tools/atil_sim_test.py (Python karşılığı) ile recloser / kablo holdingle aynı (0-1 yıl), Rize trafo atıl kalıyor.

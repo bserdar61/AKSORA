@@ -2394,54 +2394,66 @@ Private Function ATIL_KAT_AL(ByVal c As Collection, ByVal q As Double, ByVal esk
     Loop
 End Function
 
+
 Private Function ATIL_KOLEKSIYON(ByVal d As Object, ByVal k As String) As Collection
     If Not d.Exists(k) Then d.Add k, New Collection
     Set ATIL_KOLEKSIYON = d(k)
 End Function
 
-' Bir sistemin (CDP / EPP) bes uretim yeri birlikte: 24 ay penceresinin basindaki stok (= bugunku stok - penceredeki net hareket)
-' eski katmandir (tarih 0). Hareketler tarih sirasiyla islenir: gercek giris yeni katman acar; sarf / hurda / satis en eski
-' katmandan duser (iptali geri getirir); nakil cikisi en eski katmani havuza koyar, nakil girisi (nakil siparisinin 101'i dahil)
-' havuzdan tarihiyle alir: atil malzeme nakille baska ile / depoya gitse de atil kalir. Diger cikis en yeni katmandan duser,
-' diger giris eski katman sayilir. Sonda katman toplami bugunku stoga esitlenir (fark en yeni katmandan / eski katmana).
+' Bir sistemin (CDP / EPP) bes uretim yeri birlikte. 24 ay penceresinin basindaki stok (= bugunku stok - penceredeki net hareket)
+' eski katmandir (tarih 0). Hareketler gun gun islenir (MB51 saat vermez; gun icinde sabit sira):
+'  0 nakil stokuna satiri (alici uretim yerinde, depo bos: 351 / 641 +) -> alicida beklenen nakil miktari
+'  1 girisler: 101 once beklenen naklden dusulur (nakil siparisi girisi), kalani gercek giris (yeni katman); sarf iptali geri
+'  2 nakil cikislari (301-306, 351, 641...): en eski katman nakil havuzuna (malzeme bazinda, 60 gun)
+'  3 nakil girisleri ve nakil siparisi 101'leri: havuzdan tarihiyle (havuz bossa giris tarihiyle)
+'  4 sarf / hurda / satis en eski katmandan (atili yalniz bunlar dusurur), giris iptali en yeniden
+' Kapsam disi depoya (yuklenici disi PB / G vb.) gelen nakil girisi havuzdan duser. Sonda fark son giris tarihiyle esitlenir.
 ' satlar: UY -> Collection of Array(malzeme, tarih, miktar, ITu, depo, degerleme). sonucK(UY|malzeme) = Array(katman metni, eski stok)
 Private Sub ATIL_SIMULE(ByVal sis As String, ByVal tum As Object, ByVal satlar As Object, ByVal sonucK As Object, ByRef bilgi As String)
     Dim il As Variant, uy As String, s As Object, k As Variant, x As Variant, ev() As Variant, anah() As String, idx() As Long
     Dim n As Long, i As Long, net As Object, kat As Object, havuz As Object, tuk As Object, c As Collection, tmp As Collection
     Dim q As Double, sinif As String, faz As String, stk As Double, top As Double, t As String, eskiQ As Double, y As Variant
-    Dim duzelt As Long, nTasi As Long, nSto As Long, pk As String, al As Double, mevcut As Object, kk As String
+    Dim duzelt As Long, nTasi As Long, nSto As Long, al As Double, mevcut As Object, kk As String, bek As Object
+    Dim itu As String, dp As String, ic As Boolean, tr As Boolean, gun As Double, sonP As Object, s3 As Collection, b As Collection
+    Dim r As Double, e As Variant, z As Variant
     Set net = CreateObject("Scripting.Dictionary"): net.CompareMode = vbTextCompare
     Set kat = CreateObject("Scripting.Dictionary"): kat.CompareMode = vbTextCompare
     Set havuz = CreateObject("Scripting.Dictionary"): havuz.CompareMode = vbTextCompare
     Set tuk = CreateObject("Scripting.Dictionary"): tuk.CompareMode = vbTextCompare
+    Set bek = CreateObject("Scripting.Dictionary"): bek.CompareMode = vbTextCompare
+    Set sonP = CreateObject("Scripting.Dictionary"): sonP.CompareMode = vbTextCompare
     Set mevcut = CreateObject("Scripting.Dictionary"): mevcut.CompareMode = vbTextCompare
     For Each il In satlar.keys
-        For Each x In satlar(il)
-            If ATIL_KAPSAM_MI(CStr(il), CStr(x(4))) And Not ATIL_PARTI_DISI(CStr(x(5))) Then n = n + 1
-        Next x
+        n = n + satlar(il).Count
     Next il
     If n > 0 Then
         ReDim ev(1 To n): ReDim anah(1 To n): ReDim idx(1 To n)
         n = 0
         For Each il In satlar.keys
             For Each x In satlar(il)
-                If ATIL_KAPSAM_MI(CStr(il), CStr(x(4))) And Not ATIL_PARTI_DISI(CStr(x(5))) Then
-                    n = n + 1: q = CDbl(x(2)): sinif = ATIL_HAREKET_SINIF(CStr(x(3)))
+                q = CDbl(x(2)): itu = Trim$(CStr(x(3))): dp = UCase$(Trim$(CStr(x(4)))): sinif = ATIL_HAREKET_SINIF(itu)
+                ic = ATIL_KAPSAM_MI(CStr(il), dp)
+                If ic Then ic = Not ATIL_PARTI_DISI(CStr(x(5)))
+                tr = (Len(dp) = 0 And q > 0 And ATIL_STO_CIKIS(itu))
+                If ic Or tr Or (Len(dp) > 0 And q > 0 And (itu = "101" Or sinif = "T")) Then
+                    n = n + 1
                     kk = CStr(il) & "|" & CStr(x(0))
-                    net(kk) = ATIL_DS(net, kk) + q
-                    ' Ayni gun: once nakil cikislari (havuz dolsun), sonra diger cikislar, girisler, nakil girisleri, iadeler.
-                    If sinif = "T" And q < 0 Then
+                    If ic Then
+                        net(kk) = ATIL_DS(net, kk) + q
+                        If q > 0 And CDbl(x(1)) > ATIL_DS(sonP, kk) Then sonP(kk) = CDbl(x(1))
+                    End If
+                    If tr Then
                         faz = "0"
-                    ElseIf q < 0 Then
+                    ElseIf q > 0 And sinif <> "T" Then
                         faz = "1"
-                    ElseIf sinif = "G" Then
+                    ElseIf q < 0 And sinif = "T" Then
                         faz = "2"
-                    ElseIf sinif = "T" Then
+                    ElseIf q > 0 Then
                         faz = "3"
                     Else
                         faz = "4"
                     End If
-                    ev(n) = Array(kk, CStr(x(0)), CDbl(x(1)), q, sinif, Trim$(CStr(x(3))))
+                    ev(n) = Array(kk, CStr(x(0)), CDbl(Int(CDbl(x(1)))), q, sinif, itu, faz, ic, tr, CStr(il))
                     anah(n) = Format$(Int(CDbl(x(1))), "000000") & faz & Format$(n, "0000000")
                     idx(n) = n
                 End If
@@ -2465,48 +2477,71 @@ Private Sub ATIL_SIMULE(ByVal sis As String, ByVal tum As Object, ByVal satlar A
         q = mevcut(k) - ATIL_DS(net, CStr(k))
         If q > 0.0000001 Then ATIL_KAT_EKLE c, 0#, q
     Next k
-    For i = 1 To n
-        If (i And 2047) = 0 Then AKSORA_BEKLE_NABIZ
-        x = ev(idx(i))
-        Set c = ATIL_KOLEKSIYON(kat, CStr(x(0)))
-        pk = sis & "|" & CStr(x(1))
-        q = CDbl(x(3))
-        Select Case CStr(x(4))
-            Case "G", "GI"
-                If q > 0 Then
-                    al = 0
-                    ' Nakil siparisi (351 -> 101): giris yeni degil, cikan katmanlar tarihiyle gelir.
-                    If CStr(x(5)) = "101" And havuz.Exists(pk) Then
-                        Set tmp = New Collection
-                        al = ATIL_KAT_AL(havuz(pk), q, True, tmp)
+    Set s3 = New Collection
+    For i = 1 To n + 1
+        If i <= n Then e = ev(idx(i))
+        ' Gun sonu: nakil girisleri (gunun cikislarindan sonra) havuzdan tarihiyle.
+        If i > n Then
+            gun = -1
+        Else
+            gun = CDbl(e(2))
+        End If
+        If s3.Count > 0 Then
+            If gun <> CDbl(s3(1)(2)) Then
+                For Each z In s3
+                    Set tmp = New Collection
+                    al = ATIL_HAVUZ_AL(ATIL_KOLEKSIYON(havuz, CStr(z(1))), CDbl(z(3)), CDbl(z(2)), tmp)
+                    If z(4) Then
+                        Set c = ATIL_KOLEKSIYON(kat, CStr(z(0)))
                         For Each y In tmp: ATIL_KAT_EKLE c, CDbl(y(0)), CDbl(y(1)): Next y
-                        If al > 0.0000001 Then nSto = nSto + 1
+                        ATIL_KAT_EKLE c, CDbl(z(2)), CDbl(z(3)) - al
+                        If al > 0.0000001 Then nTasi = nTasi + 1
                     End If
-                    ATIL_KAT_EKLE c, CDbl(x(2)), q - al
-                Else
-                    ATIL_KAT_AL c, -q, False, Nothing
+                Next z
+                Set s3 = New Collection
+            End If
+        End If
+        If i > n Then Exit For
+        If (i And 2047) = 0 Then AKSORA_BEKLE_NABIZ
+        Set c = ATIL_KOLEKSIYON(kat, CStr(e(0)))
+        q = CDbl(e(3)): itu = CStr(e(5)): ic = e(7)
+        Select Case CStr(e(6))
+            Case "0"
+                ATIL_KOLEKSIYON(bek, CStr(e(1)) & "|" & CStr(e(9))).Add Array(CDbl(e(2)), q)
+            Case "1"
+                al = 0
+                If itu = "101" Then
+                    If bek.Exists(CStr(e(1)) & "|" & CStr(e(9))) Then al = ATIL_BEKLEYEN_DUS(bek(CStr(e(1)) & "|" & CStr(e(9))), q, CDbl(e(2)))
                 End If
-            Case "S"
-                If q < 0 Then
-                    ATIL_KAT_AL c, -q, True, ATIL_KOLEKSIYON(tuk, CStr(x(0)))
-                Else
+                If al > 0.0000001 Then s3.Add Array(CStr(e(0)), CStr(e(1)), CDbl(e(2)), al, ic): nSto = nSto + 1
+                r = q - al
+                If ic And r > 0.0000001 Then
+                    If CStr(e(4)) = "S" Then
+                        Set tmp = New Collection
+                        al = ATIL_KAT_AL(ATIL_KOLEKSIYON(tuk, CStr(e(0))), r, True, tmp)
+                        For Each y In tmp: ATIL_KAT_EKLE c, CDbl(y(0)), CDbl(y(1)): Next y
+                        ATIL_KAT_EKLE c, CDbl(e(2)), r - al
+                    Else
+                        ATIL_KAT_EKLE c, CDbl(e(2)), r
+                    End If
+                End If
+            Case "2"
+                If ic Then
                     Set tmp = New Collection
-                    al = ATIL_KAT_AL(ATIL_KOLEKSIYON(tuk, CStr(x(0))), q, True, tmp)
-                    For Each y In tmp: ATIL_KAT_EKLE c, CDbl(y(0)), CDbl(y(1)): Next y
-                    ATIL_KAT_EKLE c, 0#, q - al
+                    ATIL_KAT_AL c, -q, True, tmp
+                    Set b = ATIL_KOLEKSIYON(havuz, CStr(e(1)))
+                    For Each y In tmp: b.Add Array(CDbl(e(2)), CDbl(y(0)), CDbl(y(1))): Next y
                 End If
-            Case "T"
-                If q < 0 Then
-                    ATIL_KAT_AL c, -q, True, ATIL_KOLEKSIYON(havuz, pk)
-                Else
-                    Set tmp = New Collection
-                    al = ATIL_KAT_AL(ATIL_KOLEKSIYON(havuz, pk), q, True, tmp)
-                    For Each y In tmp: ATIL_KAT_EKLE c, CDbl(y(0)), CDbl(y(1)): Next y
-                    ATIL_KAT_EKLE c, 0#, q - al
-                    nTasi = nTasi + 1
-                End If
+            Case "3"
+                s3.Add Array(CStr(e(0)), CStr(e(1)), CDbl(e(2)), q, ic)
             Case Else
-                If q < 0 Then ATIL_KAT_AL c, -q, False, Nothing Else ATIL_KAT_EKLE c, 0#, q
+                If ic Then
+                    If CStr(e(4)) = "S" Then
+                        ATIL_KAT_AL c, -q, True, ATIL_KOLEKSIYON(tuk, CStr(e(0)))
+                    Else
+                        ATIL_KAT_AL c, -q, False, Nothing
+                    End If
+                End If
         End Select
     Next i
     ' Sonuc: katman toplami bugunku stoga esitlenir; tarih 0 olanlar eski stok, digerleri katman metni.
@@ -2519,7 +2554,7 @@ Private Sub ATIL_SIMULE(ByVal sis As String, ByVal tum As Object, ByVal satlar A
             If top > stk + 0.0005 Then
                 ATIL_KAT_AL c, top - stk, False, Nothing: duzelt = duzelt + 1
             ElseIf top < stk - 0.0005 Then
-                ATIL_KAT_EKLE c, 0#, stk - top: duzelt = duzelt + 1
+                ATIL_KAT_EKLE c, ATIL_DS(sonP, CStr(k)), stk - top: duzelt = duzelt + 1
             End If
             t = vbNullString: eskiQ = 0
             For Each y In c
@@ -2532,9 +2567,52 @@ Private Sub ATIL_SIMULE(ByVal sis As String, ByVal tum As Object, ByVal satlar A
             sonucK(CStr(k)) = Array(t, eskiQ)
         End If
     Next k
-    bilgi = n & " hareket, " & nTasi & " nakil giriþi tarihiyle taþýndý, " & nSto & " nakil sipariþi giriþi (351 > 101) yeni sayýlmadý, " & _
+    bilgi = n & " hareket, " & nTasi & " nakil giriþi tarihiyle taþýndý, " & nSto & " 101 nakil sipariþi giriþi sayýldý (alýcýda 'nakil stokuna' satýrý), " & _
         duzelt & " kalemde stok farký eþitlendi"
 End Sub
+
+Private Function ATIL_STO_CIKIS(ByVal itu As String) As Boolean
+    Select Case itu
+        Case "351", "641", "643", "645": ATIL_STO_CIKIS = True
+    End Select
+End Function
+
+' Bekleyen nakil (Array(tarih, miktar), eskiden yeniye): 60 gunden eskiler duser; q kadar dusulur. Donus: dusulen.
+Private Function ATIL_BEKLEYEN_DUS(ByVal h As Collection, ByVal q As Double, ByVal t As Double) As Double
+    Dim x As Variant, a As Double
+    Do While h.Count > 0
+        If CDbl(h(1)(0)) >= t - 60 Then Exit Do
+        h.Remove 1
+    Loop
+    Do While q > 0.0000001 And h.Count > 0
+        x = h(1): a = CDbl(x(1))
+        If a > q Then a = q
+        h.Remove 1
+        If CDbl(x(1)) - a > 0.0000001 Then
+            If h.Count = 0 Then h.Add Array(x(0), CDbl(x(1)) - a) Else h.Add Array(x(0), CDbl(x(1)) - a), , 1
+        End If
+        q = q - a: ATIL_BEKLEYEN_DUS = ATIL_BEKLEYEN_DUS + a
+    Loop
+End Function
+
+' Nakil havuzu (Array(cikis tarihi, katman tarihi, miktar), cikis sirasiyla): 60 gunden eski cikislar duser; q kadar alinir.
+Private Function ATIL_HAVUZ_AL(ByVal h As Collection, ByVal q As Double, ByVal t As Double, ByVal hedef As Collection) As Double
+    Dim x As Variant, a As Double
+    Do While h.Count > 0
+        If CDbl(h(1)(0)) >= t - 60 Then Exit Do
+        h.Remove 1
+    Loop
+    Do While q > 0.0000001 And h.Count > 0
+        x = h(1): a = CDbl(x(2))
+        If a > q Then a = q
+        h.Remove 1
+        If CDbl(x(2)) - a > 0.0000001 Then
+            If h.Count = 0 Then h.Add Array(x(0), x(1), CDbl(x(2)) - a) Else h.Add Array(x(0), x(1), CDbl(x(2)) - a), , 1
+        End If
+        ATIL_KAT_EKLE hedef, CDbl(x(1)), a
+        q = q - a: ATIL_HAVUZ_AL = ATIL_HAVUZ_AL + a
+    Loop
+End Function
 
 
 Private Function ATIL_SISTEM_OKU(ByVal ses As Object, ByVal sis As String, ByVal tum As Object, ByVal sonuc As Object, _
