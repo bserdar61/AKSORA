@@ -20,12 +20,38 @@ def havuz_al(h,q,t,hedef):
         if hedef is not None: ekle(hedef,lt,a)
         q-=a; top+=a
     return top
-def simule(stok, hareket, kapsam):
+ERKEN=True
+def eslestir(hareket):
+    # her nakil satiri (bos depo, +) icin 60 gun icinde ayni UY'de 101 aranir; karsiligi olmayan kisim UY ici nakil sayilir
+    acik={}; esz={}
+    for n,(uy,mal,t,q,itu,dp,dg) in enumerate(hareket):
+        if not dp and itu in STO_OUT and q>0: acik.setdefault((uy,mal),[]).append([n,t,q])
+    for n,(uy,mal,t,q,itu,dp,dg) in enumerate(hareket):
+        if itu=="101" and q>0 and dp:
+            L=acik.get((uy,mal),[]); r=q
+            for e in L:
+                if r<=1e-7: break
+                if e[2]>1e-7 and e[1]<=t and (t-e[1]).days<=60:
+                    x=min(e[2],r); e[2]-=x; r-=x
+    for L in acik.values():
+        for n,t,q in L:
+            if q>1e-7: esz[n]=q
+    return esz
+def simule(stok, hareket, kapsam, s_old=False, t_old=False, fix=True):
     net={}; gunler={}; sonPoz={}
-    for n,(uy,mal,t,q,itu,dp) in enumerate(hareket):
+    esz=eslestir(hareket) if fix else {}
+    ek=[]
+    for n,x in enumerate(hareket):
+        if n in esz:
+            uy,mal,t,q,itu,dp,dg=x
+            if q-esz[n]>1e-7: ek.append((n,(uy,mal,t,q-esz[n],itu,dp,dg),False))
+            ek.append((n,(uy,mal,t,esz[n],itu,"*UYICI*",dg),True))
+        else: ek.append((n,x,False))
+    for n,(x,uyici) in enumerate([(x,u) for _,x,u in ek]):
+        uy,mal,t,q,itu,dp,dg=x
         s=sinif(itu)
         if s=="X": continue
-        ic=kapsam(uy,dp); k=(uy,mal); tr=(not dp and itu in STO_OUT and q>0)
+        ic=True if uyici else kapsam(uy,dp,dg); k=(uy,mal); tr=(not dp and itu in STO_OUT and q>0)
         if ic:
             net[k]=net.get(k,0)+q
             if q>0: sonPoz[k]=max(sonPoz.get(k,0),t.toordinal())
@@ -44,7 +70,15 @@ def simule(stok, hareket, kapsam):
         if q0>1e-7: ekle(kat[k],0,q0)
     for g in sorted(gunler):
         ev=sorted(gunler[g]); sto3=[]
+        def flush():
+            for k_,mal_,t_,q_,ic_ in sto3:
+                tmp=[]; a=havuz_al(havuz.setdefault(mal_,[]),q_,t_,tmp if ic_ else None)
+                if ic_:
+                    for y in tmp: ekle(kat.setdefault(k_,[]),*y)
+                    ekle(kat[k_],0 if t_old else t_,q_-a)
+            sto3.clear()
         for f,n,k,mal,uy,t,q,s,itu,ic,tr in ev:
+            if f==4 and ERKEN and sto3: flush()
             c=kat.setdefault(k,[])
             if tr:
                 bekleyen.setdefault((mal,uy),[]).append([t,q]); continue
@@ -64,7 +98,7 @@ def simule(stok, hareket, kapsam):
                 elif s=="S":
                     tmp=[]; x=al(tuk.setdefault(k,[]),r,True,tmp)
                     for y in tmp: ekle(c,*y)
-                    ekle(c,t,r-x)
+                    ekle(c,0 if s_old else t,r-x)
                 else: ekle(c,t,r)
             elif f==2:
                 if not ic: continue
@@ -77,11 +111,7 @@ def simule(stok, hareket, kapsam):
                 if s=="S": al(c,-q,True,tuk.setdefault(k,[]))
                 else: al(c,-q,False,None)
         # nakil girisleri: gunun cikislarindan sonra
-        for k,mal,t,q,ic in sto3:
-            tmp=[]; a=havuz_al(havuz.setdefault(mal,[]),q,t,tmp if ic else None)
-            if ic:
-                for y in tmp: ekle(kat.setdefault(k,[]),*y)
-                ekle(kat[k],t,q-a)
+        flush()
         # gun sonu: f4 cikislar sto3'ten once islendiyse eksik kalmis olabilir -> ertele yok (basit)
     out={}
     for k,st in mev.items():

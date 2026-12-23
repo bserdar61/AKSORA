@@ -2488,14 +2488,15 @@ Private Sub ATIL_SIMULE(ByVal sis As String, ByVal tum As Object, ByVal satlar A
     Set s3 = New Collection
     For i = 1 To n + 1
         If i <= n Then e = ev(idx(i))
-        ' Gun sonu: nakil girisleri (gunun cikislarindan sonra) havuzdan tarihiyle.
+        ' Nakil girisleri (gunun nakil cikislarindan sonra, sarflardan once) havuzdan tarihiyle.
         If i > n Then
             gun = -1
         Else
             gun = CDbl(e(2))
         End If
         If s3.Count > 0 Then
-            If gun <> CDbl(s3(1)(2)) Then
+            ' Ayni gun nakille gelen, o gunun sarfindan once depoya girer (yoksa sarf kaybolur).
+            If gun <> CDbl(s3(1)(2)) Or CStr(e(6)) = "4" Then
                 For Each z In s3
                     Set tmp = New Collection
                     al = ATIL_HAVUZ_AL(ATIL_KOLEKSIYON(havuz, CStr(z(1))), CDbl(z(3)), CDbl(z(2)), tmp)

@@ -1100,3 +1100,11 @@ AKSORA\KAYITLAR           AKSORA_SAP_TESHIS.txt, AKSORA_BIRIM/TASARIM_ONCESI_* y
 - 23.12.2026: Atıl SAP okuması 7152 "3/3 sarf 6 ay" listesinin dosyaya aktarılmasında takıldı (teşhis orada bitiyor). Ayrı 3/3 sorgusu
   kaldırıldı: 1/3'ün son parçası bugüne kadar okunur; son 6 ay sarfı / aylık sarf bu satırlardan (ATIL_SARF_TUR, ATIL_TUR_VAR),
   katman hesabına yalnız stok tarihine kadarki satırlar girer. İl başına 6 yerine 5 MB51 listesi.
+
+## 23.12.2026 — Atıl: aynı gün nakil + sarf sırası
+- 23.12 okuması tamam: atıl 43.880.106,11 TL / 2131 kalem (holding ZMM040 30.11: 43.234.465,84 TL / 2109). Holdingin atıl dediği kalemlerin 1856'sında iki liste aynı.
+- Kullanıcının MB51 dökümleriyle (317 malzeme, 24 ay) Python benzetimi (tools/atil_sim_test.py) yapıldı.
+- Hata: aynı gün depoya nakille gelen malzeme, o günün sarfından SONRA işleniyordu; sarfın bir kısmı boşa düşüyor, eski stok fazla kalıyordu.
+  Düzeltme (ATIL_SIMULE): bekleyen nakil girişleri, günün ilk sarf / çıkış hareketinden (faz 4) önce katmana eklenir.
+- Kalan farklar kural / liste farkı: holding (a) her 101'i yeni sayıyor, nakille gelenin yaşını taşımıyor; (b) girişle eşleşmeyen eski stoğu (ör. 24 ayda hiç hareketsiz pas sökücü 1478 adet) atıl saymıyor; (c) 30.11 tarihli, sonrası değişen stok.
+- Denenip bırakılan: CDP'de alışı görünmeyen nakil satırlarını ÜY içi nakil saymak (holding uyumu bozuldu).
