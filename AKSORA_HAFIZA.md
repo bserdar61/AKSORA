@@ -1093,3 +1093,7 @@ AKSORA\KAYITLAR           AKSORA_SAP_TESHIS.txt, AKSORA_BIRIM/TASARIM_ONCESI_* y
   girişi, kalanı gerçek); 2 nakil çıkışları havuza (60 gün); 3 nakil girişleri / nakil 101'leri havuzdan (boşsa giriş tarihi);
   4 sarf en eskiden, iptal en yeniden. Kapsam dışı depo girişleri havuzdan düşer. Fark sonda son giriş tarihiyle eşitlenir.
   tools/atil_sim_test.py (Python karşılığı) ile recloser / kablo holdingle aynı (0-1 yıl), Rize trafo atıl kalıyor.
+- 23.12.2026: Yönetim merkezi TÜM BİRİMLERİ GÜNCELLE artık Şebeke birimini de çalıştırır (AKSORA_SEBEKE_BUTUN_ILLER, İlçe'den sonra,
+  Müşteri'den önce; kart "Birim x / 5"). İlçe demontaj kontrolünde akım trafoları (mal grubu M034001 AG / M034002 OG, tanım "AKIM")
+  TRAFO kategorisinden çıkarıldı: kritik değil, demontaj kontrolü dışı (I_KATEGORI). M0340'ın kalanı (dağıtım trafosu, gerilim trafosu,
+  izolatör / busing, köşk) TRAFO olarak kaldı.

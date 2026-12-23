@@ -5247,6 +5247,7 @@ Private Sub I_AY_EKLE(ByRef o As Variant, ByVal v As Double, ByVal ekTl As Doubl
 End Sub
 
 ' Demontaji izlenen (kritik) kategori: kablo, direk, pano, hucre, trafo, armatur. Digerleri (sigorta, ampul vb.) bos.
+' Akim trafolari (mal grubu M034001 AG / M034002 OG, tanim "AKIM ...") demontaj kontrolu disi.
 Private Function I_KATEGORI(ByVal mal As String) As String
     Dim b As Variant, mg As String, tn As String
     b = I_MAL_BILGI(mal)
@@ -5257,6 +5258,7 @@ Private Function I_KATEGORI(ByVal mal As String) As String
         Case Left$(mg, 5) = "M0308": I_KATEGORI = "DÝREK"
         Case Left$(mg, 5) = "M0327": I_KATEGORI = "PANO"
         Case Left$(mg, 5) = "M0314": I_KATEGORI = "HÜCRE"
+        Case Left$(mg, 7) = "M034001", Left$(mg, 7) = "M034002", Left$(tn, 5) = "AKIM ", Left$(tn, 5) = "AKIM,": I_KATEGORI = vbNullString
         Case Left$(mg, 5) = "M0340": I_KATEGORI = "TRAFO"
         Case Left$(mg, 7) = "M030103": I_KATEGORI = "ARMATÜR"
         Case Len(mg) > 0: I_KATEGORI = vbNullString
@@ -9479,7 +9481,7 @@ Public Sub AKSORA_ADMIN_TUMUNU_GUNCELLE()
     Dim bas As Double, sure As Double, sonuc As String, ws As Worksheet, sh As Worksheet
     If AKSORA_V11_MESGUL Then Exit Sub
     If AKSORA_YAYIN_MODU() Then AKSORA_YAYIN_UYARI: Exit Sub
-    If MsgBox("Tüm birimler (Malzeme, Müþteri, Yatýrým, Ýlçe) beþ il için SAP'den sýrayla güncellenecek." & vbCrLf & vbCrLf & _
+    If MsgBox("Tüm birimler (Malzeme, Müþteri, Yatýrým, Ýlçe, Þebeke) beþ il için SAP'den sýrayla güncellenecek." & vbCrLf & vbCrLf & _
         "SAP oturumu açýk olmalýdýr; iþlem uzun sürebilir. Ýlerleme bu ekranda kartta izlenir (birim, il ve geçen süre); " & _
         "sonunda yönetim merkezi yenilenir." & vbCrLf & vbCrLf & "Devam edilsin mi?", vbYesNo + vbQuestion, "AKSORA | TÜM BÝRÝMLERÝ GÜNCELLE") <> vbYes Then Exit Sub
     ' SAP'ye giris yapilmamissa hic baslanmaz (birimler tek tek hata verip uzamasin).
@@ -9510,7 +9512,8 @@ Public Sub AKSORA_ADMIN_TUMUNU_GUNCELLE()
     ADM_BIRIM_CALISTIR 1, "YATIRIM", "AKSORA_YATIRIM_BUTUN_ILLER"
     ADM_BIRIM_CALISTIR 2, "ÝLÇE", "AKSORA_ILCE_BUTUN_ILLER"
     AKSORA_ORTAK_BIRAK
-    ADM_BIRIM_CALISTIR 3, "MÜÞTERÝ", "AKSORA_MUSTERI_BUTUN_ILLERI_GUNCELLE"
+    ADM_BIRIM_CALISTIR 3, "ÞEBEKE", "AKSORA_SEBEKE_BUTUN_ILLER"
+    ADM_BIRIM_CALISTIR 4, "MÜÞTERÝ", "AKSORA_MUSTERI_BUTUN_ILLERI_GUNCELLE"
     On Error Resume Next
     application.EnableCancelKey = xlInterrupt
     application.Interactive = True
@@ -9558,7 +9561,7 @@ Private Sub ADM_BIRIM_CALISTIR(ByVal sira As Long, ByVal ad As String, ByVal mak
     On Error GoTo 0
 End Sub
 
-' Tum birimler guncellenirken kart: birim, il ve son islem; cubuk birim (4) ve il (5) ilerledikce dolar.
+' Tum birimler guncellenirken kart: birim, il ve son islem; cubuk birim (5) ve il (5) ilerledikce dolar.
 ' Birimlerin durum yazan yordamlari (CORE_DURUM, Y_DURUM, I_DURUM, musteri / malzeme toplu durum) burayi cagirir.
 Public Sub AKSORA_ADMIN_DURUM(ByVal metin As String)
     Dim sure As Double, u As String, k As Variant, y As Double, s As String, sn As Long
@@ -9580,14 +9583,14 @@ Public Sub AKSORA_ADMIN_DURUM(ByVal metin As String)
     sn = CLng(Fix(sure))
     If mAdmTopluIl Is Nothing Then y = 0 Else y = mAdmTopluIl.Count / 5
     If metin = "tamamlandý." Then y = 1
-    y = (mAdmTopluSira + 0.05 + 0.9 * y) / 4
+    y = (mAdmTopluSira + 0.05 + 0.9 * y) / 5
     s = mAdmTopluAd & "  •  " & mAdmTopluMetin
     ' SAP raporu calisirken Excel 10-20 sn bekler (SAP cagrisi bitene kadar kart guncellenemez): onceden yazilir.
     If InStr(1, mAdmTopluMetin, "alýnýyor", vbTextCompare) > 0 Or InStr(1, mAdmTopluMetin, "sorgu", vbTextCompare) > 0 Then _
         s = s & "  (SAP yanýtý bekleniyor)"
     If AKSORA_ADMIN_IPTAL Then s = "Durduruluyor: çalýþan il bitince iþlem duracak..."
     If Len(s) > 90 Then s = Left$(s, 87) & "..."
-    frmSplash.lblDurum.Caption = s & vbLf & "Birim " & (mAdmTopluSira + 1) & " / 4   •   Geçen süre: " & (sn \ 60) & " dk " & Format$(sn Mod 60, "00") & " sn"
+    frmSplash.lblDurum.Caption = s & vbLf & "Birim " & (mAdmTopluSira + 1) & " / 5   •   Geçen süre: " & (sn \ 60) & " dk " & Format$(sn Mod 60, "00") & " sn"
     frmSplash.lblBar.Width = application.Max(1, frmSplash.lblBarArka.Width * application.Min(1, y))
     frmSplash.Repaint
     On Error GoTo 0

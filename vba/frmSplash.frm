@@ -1,5 +1,5 @@
 Attribute VB_Name = "frmSplash"
-Attribute VB_Base = "0{0D5D90F2-ADB3-4C51-93E2-FBDC81380AAB}{81FE82A4-9217-4AB0-A088-CDBDA2EB2CB9}"
+Attribute VB_Base = "0{9EDFED6F-07FA-4852-9936-7D4B1220DDCD}{2B62A9D2-E95E-4FE6-AF92-ACF487BB2F5F}"
 Attribute VB_GlobalNameSpace = False
 Attribute VB_Creatable = False
 Attribute VB_PredeclaredId = True
