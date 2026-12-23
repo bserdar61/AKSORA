@@ -619,6 +619,14 @@ Private Function ATIL_HAREKET_TUR() As String()
         "551,552,553,554,555,556,601,602,301,302,303,304,305,306,351,352,641,642,643,644,645,646", ",")
 End Function
 
+Private Function ATIL_TUR_VAR(ByRef turler() As String, ByVal itu As String) As Boolean
+    Dim i As Long
+    itu = Trim$(itu)
+    For i = LBound(turler) To UBound(turler)
+        If turler(i) = itu Then ATIL_TUR_VAR = True: Exit Function
+    Next i
+End Function
+
 Private Function ATIL_SARF_TUR() As String()
     ATIL_SARF_TUR = Split("201,202,221,222,241,242,261,262,281,282,291,292", ",")
 End Function
@@ -2660,12 +2668,28 @@ Private Function ATIL_SISTEM_OKU(ByVal ses As Object, ByVal sis As String, ByVal
             For p = 0 To 3
                 If AKSORA_ADMIN_IPTAL Then Err.Raise vbObjectError + 2350, , "Kullanýcý durdurdu."
                 bas = DateAdd("m", -24 + 6 * p, stokT)
-                If p = 3 Then bit = stokT Else bit = DateAdd("m", -18 + 6 * p, stokT) - 1
+                ' Son parca bugune kadar: son 6 ay sarfi da bu okumadan (ayri sarf sorgusu yok).
+                If p = 3 Then bit = bugun Else bit = DateAdd("m", -18 + 6 * p, stokT) - 1
                 adim = sis & " " & uy & " (" & Y_IL_ADI(CStr(il)) & ") 1/3: hareketler " & Format$(bas, "mm.yyyy") & "-" & _
                     Format$(bit, "mm.yyyy") & " (" & p + 1 & "/4), " & birlesim.Count & " malzeme"
                 ATIL_ADIM 0.03 + 0.92 * (adet + p / 4) / toplam, adim
                 Set parca = ATIL_MB51(ses, uy, mallar, bas, bit, sis & " " & uy & " 1/3 (" & p + 1 & "/4)", tHep)
-                For Each x In parca: sat.Add x: Next x
+                For Each x In parca
+                    ' Katman hesabi stok tarihine kadar (sonraki hareketler stokta yok).
+                    If CDbl(x(1)) < CDbl(stokT) + 1 Then sat.Add x
+                    ' Son 6 ay sarfi (yuklenici dahil; diger illerin talebi).
+                    If CDbl(x(1)) >= CDbl(DateAdd("m", -6, bugun)) And ATIL_TUR_VAR(tSarf, CStr(x(3))) Then
+                        If ATIL_KAPSAM_MI(uy, CStr(x(4))) Then
+                            sarf(CStr(x(0))) = ATIL_DS(sarf, CStr(x(0))) - CDbl(x(2))
+                            If CDbl(x(2)) < 0 And CDbl(x(1)) > ATIL_DS(son6, CStr(x(0))) Then son6(CStr(x(0))) = CDbl(x(1))
+                            ' Aylik net sarf (kritik stok: duzenli / tek seferlik sarf ayrimi).
+                            If Not aylar.Exists(CStr(x(0))) Then aylar.Add CStr(x(0)), CreateObject("Scripting.Dictionary")
+                            Set gun = aylar(CStr(x(0)))
+                            gk = Format$(CDate(x(1)), "yyyymm")
+                            gun(gk) = ATIL_DS(gun, gk) - CDbl(x(2))
+                        End If
+                    End If
+                Next x
             Next p
             ' Yuzlerce malzemede 24 ay boyunca hic hareket gelmemesi gercek degil (gizli filtre / yetki): kayit bozulmasin.
             If kendi.Count >= 30 And sat.Count * 20 < kendi.Count Then Err.Raise vbObjectError + 2352, , _
@@ -2673,25 +2697,6 @@ Private Function ATIL_SISTEM_OKU(ByVal ses As Object, ByVal sis As String, ByVal
         End If
         satlar.Add uy, sat
         adet = adet + 1
-        ' 3) son 6 ay sarfi (yuklenici dahil; diger illerin talebi)
-        If birlesim.Count > 0 Then
-            If AKSORA_ADMIN_IPTAL Then Err.Raise vbObjectError + 2350, , "Kullanýcý durdurdu."
-            adim = sis & " " & uy & " (" & Y_IL_ADI(CStr(il)) & ") 3/3: sarf 6 ay, " & birlesim.Count & " malzeme"
-            ATIL_ADIM 0.03 + 0.92 * adet / toplam, adim
-            mallar = ATIL_DIZI(birlesim)
-            Set sat = ATIL_MB51(ses, uy, mallar, DateAdd("m", -6, bugun), bugun, sis & " " & uy & " 3/3", tSarf)
-            For Each x In sat
-                If ATIL_KAPSAM_MI(uy, CStr(x(4))) Then
-                    sarf(CStr(x(0))) = ATIL_DS(sarf, CStr(x(0))) - CDbl(x(2))
-                    If CDbl(x(2)) < 0 And CDbl(x(1)) > ATIL_DS(son6, CStr(x(0))) Then son6(CStr(x(0))) = CDbl(x(1))
-                    ' Aylik net sarf (kritik stok: duzenli / tek seferlik sarf ayrimi).
-                    If Not aylar.Exists(CStr(x(0))) Then aylar.Add CStr(x(0)), CreateObject("Scripting.Dictionary")
-                    Set gun = aylar(CStr(x(0)))
-                    gk = Format$(CDate(x(1)), "yyyymm")
-                    gun(gk) = ATIL_DS(gun, gk) - CDbl(x(2))
-                End If
-            Next x
-        End If
         adet = adet + 1
     Next il
     ' Katmanlar: bes uretim yeri birlikte (nakil yasi tasir; atil yalniz sarf / hurda / satisla duser).

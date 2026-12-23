@@ -1097,3 +1097,6 @@ AKSORA\KAYITLAR           AKSORA_SAP_TESHIS.txt, AKSORA_BIRIM/TASARIM_ONCESI_* y
   Müşteri'den önce; kart "Birim x / 5"). İlçe demontaj kontrolünde akım trafoları (mal grubu M034001 AG / M034002 OG, tanım "AKIM")
   TRAFO kategorisinden çıkarıldı: kritik değil, demontaj kontrolü dışı (I_KATEGORI). M0340'ın kalanı (dağıtım trafosu, gerilim trafosu,
   izolatör / busing, köşk) TRAFO olarak kaldı.
+- 23.12.2026: Atıl SAP okuması 7152 "3/3 sarf 6 ay" listesinin dosyaya aktarılmasında takıldı (teşhis orada bitiyor). Ayrı 3/3 sorgusu
+  kaldırıldı: 1/3'ün son parçası bugüne kadar okunur; son 6 ay sarfı / aylık sarf bu satırlardan (ATIL_SARF_TUR, ATIL_TUR_VAR),
+  katman hesabına yalnız stok tarihine kadarki satırlar girer. İl başına 6 yerine 5 MB51 listesi.
