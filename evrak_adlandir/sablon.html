@@ -6,6 +6,7 @@
 <!-- connect-src 'none': sayfa internete hiçbir şey gönderemez. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src blob:; img-src blob: data:; font-src data: blob:; style-src 'unsafe-inline'; connect-src 'none'">
 <title>İSAYA TARA</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke-width='4'%3E%3Ccircle cx='16' cy='16' r='9' stroke='%231f6fc4'/%3E%3Cpath d='M16 1v8M16 23v8M1 16h8M23 16h8' stroke='%233f9a45'/%3E%3C/svg%3E">
 <style>
 :root{color-scheme:light;--zemin:#f3f5f7;--kart:#fff;--yazi:#1c2630;--ana:#0b5cab;--ana-yazi:#fff;--iyi:#1a7440;--dikkat:#a34700;
 --soluk:color-mix(in srgb,var(--yazi) 72%,var(--kart));--cizgi:color-mix(in srgb,var(--yazi) 24%,var(--kart));--dikkat-zemin:color-mix(in srgb,var(--dikkat) 12%,var(--kart))}
@@ -48,12 +49,39 @@ background:linear-gradient(transparent 80%,color-mix(in srgb,var(--serit) 32%,tr
 #balon::after{right:auto;left:calc(50% - 7px);top:auto;bottom:-9px;border-width:0 2px 2px 0}
 }
 @media(min-width:900px) and (max-width:1250px){[data-foto] .duzelt{grid-template-columns:1fr}}
-@media(prefers-reduced-motion:reduce){#derin{transform:none}.okuyor #yay,.okuyor #tarama::before,.belir{animation:none!important}.okuyor #tarama::before{translate:0 -35%}}
+@media(prefers-reduced-motion:reduce){#derin{transform:none}#govde{transform:perspective(620px) rotateY(-13deg) rotateX(9deg)}.okuyor #yay,.okuyor #tarama::before,.belir,.okuyor .nisan,.isabet .nisan,.isabet .kat.on .nisan,.isabet .kat.on .isa,#govde.kur .kat,.okuyor #huzme rect{animation:none!important}.okuyor #tarama::before{translate:0 -35%}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--zemin);color:var(--yazi);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
 main{max-width:1000px;margin:0 auto;padding:28px 20px 60px}
 header{display:flex;flex-wrap:wrap;align-items:center;gap:12px;min-height:42px;margin-bottom:16px}
-h1{font-size:24px;margin:0 auto 0 0}
+/* ---- 3D logo: aynı harfler arka arkaya dizilmiş katmanlar ---- */
+#logo{margin:0 auto 0 0;width:min(400px,100%);aspect-ratio:660/134;position:relative;--koyult:#000 48%}
+#logo>span{position:absolute;opacity:0}
+#govde{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .25s ease-out;
+transform:perspective(620px) rotateY(calc(-13deg + var(--fx,0)*17deg)) rotateX(calc(9deg - var(--fy,0)*12deg))}
+.kat{position:absolute;inset:0;width:100%;height:100%;overflow:visible;fill:none;stroke-width:15;stroke-linejoin:bevel;transform:translateZ(calc(var(--n)*1.7px - 9px))}
+.kat .isa{stroke:color-mix(in srgb,var(--ana),var(--koyult))}
+.kat .tara{stroke:color-mix(in srgb,var(--yazi) 55%,var(--zemin))}
+.kat .nisan{stroke:color-mix(in srgb,var(--serit),var(--koyult));stroke-width:5;transform-box:fill-box;transform-origin:center}
+.kat.on .isa{stroke:url(#parlak)}
+.kat.on .tara{stroke:var(--yazi)}
+.kat.on .nisan{stroke:var(--serit)}
+.kat.arka{filter:drop-shadow(0 10px 9px rgb(20 30 50/.3))}
+[data-ton=koyu] .kat.arka{filter:drop-shadow(0 0 13px color-mix(in srgb,var(--ana) 75%,transparent))}
+[data-ton=koyu] .kat.on .isa{filter:drop-shadow(0 0 5px color-mix(in srgb,var(--ana) 70%,transparent))}
+#huzme{opacity:0;transition:opacity .4s}
+.okuyor #huzme{opacity:1}
+.okuyor #huzme rect{animation:supur 1.9s ease-in-out infinite alternate}
+.okuyor .nisan{animation:don 2.4s linear infinite}
+.isabet .nisan{animation:isabet .9s ease-out}
+.isabet .kat.on .nisan{animation:isabet .9s ease-out,beyaz .9s ease-out}
+.isabet .kat.on .isa{animation:parla .9s ease-out}
+#govde.kur .kat{animation:kur .9s cubic-bezier(.2,.8,.3,1) backwards}
+@keyframes supur{from{translate:-130px 0}to{translate:670px 0}}
+@keyframes isabet{25%{scale:2.1}60%{scale:.85}}
+@keyframes beyaz{0%,45%{stroke:#fff}}
+@keyframes parla{25%{stroke:#fff;filter:drop-shadow(0 0 12px var(--serit))}}
+@keyframes kur{from{opacity:0;transform:translateZ(calc(var(--n)*34px - 170px))}}
 .tema{display:flex;border:1px solid var(--cizgi);border-radius:6px;background:var(--kart);padding:0;margin:0}
 .tema label{position:relative;padding:7px 14px;border-radius:5px;cursor:pointer}
 .tema input{position:absolute;opacity:0}
@@ -128,7 +156,7 @@ const Tema = (() => {
 <div id="kisi"><img id="isa" alt="" draggable="false" src="/*FOTO*/"><div id="tarama"></div></div></div>
 </aside>
 <main>
-<header><h1>İSAYA TARA</h1><button type="button" id="temizle" hidden>Geçmişi temizle</button>
+<header><h1 id="logo"><span>İSAYA TARA</span></h1><button type="button" id="temizle" hidden>Geçmişi temizle</button>
 <div class="tema" role="radiogroup" aria-label="Tema">
 <label><input type="radio" name="tema" value="acik">Açık</label>
 <label><input type="radio" name="tema" value="koyu">Koyu</label>
@@ -568,7 +596,7 @@ function duzelttir(kart, dosya, { sonuc, resimler }) {
     const d = girdiler.map(g => kirp(g.value));
     if (!d.some(Boolean)) return girdiler[0].focus();
     tamamla(kart, dosya, d);
-    Isa.soyle("Eline sağlık, kaydettim.", 3500);
+    Isa.isabet("Eline sağlık, kaydettim.");
   };
   kart.replaceChildren(
     el("div", { className: "eski", textContent: dosya.name }),
@@ -587,11 +615,37 @@ function dugmeGuncelle() { temizleDugme.hidden = !liste.querySelector(".tamam,.h
 // Yalnızca bitenleri siler; okunan ve düzeltme bekleyen evraklar kalır.
 temizleDugme.onclick = () => liste.querySelectorAll(".tamam,.hata").forEach(kartSil);
 
+/* Logonun harfleri 64x80 kutuya çizilmiş çizgilerdir. İ'nin noktası nişangâhtır. */
+function logoKur(logo) {
+  const A = "M8 80V26L26 8H38L56 26V80M8 52H56", R = "M8 80V8H42L56 22V34L42 48H8M32 48L56 80";
+  const H = [["M0 6V80", 14], ["M58 8H18L8 18V30L18 40H46L56 50V62L46 72H4", 38], [A, 114],
+    ["M8 0V24L24 42H40L56 24V0M32 42V80", 194], [A, 270], ["M0 8H64M32 8V80", 372], [A, 444], [R, 522], [A, 594]];
+  const yaz = l => l.map(([d, x]) => `<path d="${d}" transform="translate(${x} 48)"/>`).join("");
+  const harf = `<g class="isa">${yaz(H.slice(0, 3))}</g><g class="tara">${yaz(H.slice(3))}</g>
+    <g class="nisan"><circle cx="14" cy="22" r="11"/><path d="M14 2V14M14 30V42M-6 22H6M22 22H34"/></g>`;
+  const KAT = 10, govde = document.createElement("div");
+  govde.id = "govde";
+  govde.setAttribute("aria-hidden", "true");
+  govde.innerHTML = Array.from({ length: KAT }, (_, n) => {
+    const on = n === KAT - 1;
+    return `<svg class="kat${on ? " on" : n ? "" : " arka"}" style="--n:${n}" viewBox="-6 0 660 134">${on ? `<defs>
+      <linearGradient id="parlak" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="80">
+        <stop style="stop-color:color-mix(in srgb,var(--ana) 62%,#fff)"/><stop offset=".55" style="stop-color:var(--ana)"/></linearGradient>
+      <linearGradient id="isin"><stop stop-color="#fff" stop-opacity="0"/><stop offset=".8" style="stop-color:var(--serit)"/><stop offset=".95" stop-color="#f2fff2"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      <mask id="harfler" maskUnits="userSpaceOnUse" x="-10" y="0" width="680" height="134"><g stroke="#fff" stroke-width="15">${yaz(H)}</g></mask></defs>` : ""}
+      ${harf}${on ? '<g id="huzme" mask="url(#harfler)"><rect y="40" width="120" height="94" fill="url(#isin)"/></g>' : ""}</svg>`;
+  }).join("");
+  logo.append(govde);
+  return govde;
+}
 /* İsa: kuyruğun durumunu söyler, okuma sürerken üzerinden tarama ışığı geçer, fareye göre derinlik kazanır.
    Yalnızca süs; aynı bilgi listede de yazar. */
 const Isa = (() => {
-  const al = id => document.getElementById(id), sahne = al("sahne"), balon = al("balon");
-  if (!Tema.FOTO_VAR) { sahne.remove(); return { belir() {}, soyle() {}, durumSoyle() {}, basla() {}, bitir() {} }; }
+  const kok = document.documentElement;
+  const [sahne, balon, kisi, disk, foto, logo] = ["sahne", "balon", "kisi", "disk", "isa", "logo"].map(id => document.getElementById(id));
+  const govde = logoKur(logo);
+  if (!Tema.FOTO_VAR) sahne.remove();      // fotoğrafsız sürümde yalnızca logo canlanır
+  const oynat = (e, sinif) => { e.classList.remove(sinif); void e.getBoundingClientRect(); e.classList.add(sinif); };
   const BOSTA = "PDF'leri bırak, gerisi bende.";
   let kalan = 0, zaman;
   const soyle = (m, sure) => {
@@ -600,26 +654,26 @@ const Isa = (() => {
     if (sure) zaman = setTimeout(() => durumSoyle(), sure);
   };
   const durumSoyle = () => {
-    sahne.classList.toggle("okuyor", kalan > 0);
+    kok.classList.toggle("okuyor", kalan > 0);
     const bekleyen = liste.querySelectorAll(".kontrol").length;
     soyle(kalan > 1 ? `Okuyorum, ${kalan} evrak kaldı…` : kalan ? "Okuyorum…"
       : bekleyen ? `${bekleyen} evrakta sana ihtiyacım var.` : BOSTA);
   };
-  const belir = () => ["kisi", "disk"].forEach(id => {
-    al(id).classList.remove("belir"); void al(id).offsetWidth; al(id).classList.add("belir");
-  });
-  sahne.style.setProperty("--isa-maske", `url("${al("isa").src}")`);
+  const belir = () => { oynat(kisi, "belir"); oynat(disk, "belir"); oynat(govde, "kur"); };
+  const isabet = m => { oynat(logo, "isabet"); soyle(m, 3500); };
+  sahne.style.setProperty("--isa-maske", `url("${foto.src}")`);
   addEventListener("pointermove", o => {
-    sahne.style.setProperty("--fx", (o.clientX / innerWidth * 2 - 1).toFixed(3));
-    sahne.style.setProperty("--fy", (o.clientY / innerHeight * 2 - 1).toFixed(3));
+    kok.style.setProperty("--fx", (o.clientX / innerWidth * 2 - 1).toFixed(3));
+    kok.style.setProperty("--fy", (o.clientY / innerHeight * 2 - 1).toFixed(3));
   }, { passive: true });
   soyle(BOSTA); belir();
   return {
-    belir, soyle, durumSoyle,
+    belir, soyle, durumSoyle, isabet,
     basla() { kalan++; durumSoyle(); },
     bitir(kart) {
       kalan--; durumSoyle();
-      const m = { tamam: "Tamamdır, kaydettim.", kontrol: "Şuna bir bakar mısın?", hata: "Bu dosyayı açamadım." }[kart.className];
+      if (kart.className === "tamam") return isabet("Tam isabet, kaydettim!");
+      const m = { kontrol: "Şuna bir bakar mısın?", hata: "Bu dosyayı açamadım." }[kart.className];
       if (m) soyle(m, 3500);
     },
   };
