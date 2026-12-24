@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><title>AKSORA Malzeme Bul</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#fff;--ink:#14232b;--dim:#53636c;--line:#d5dcdf;--soft:#f0f4f5;--main:#0a4a5c;--on:#fff;--ok:#14693f;--far:#8a4b00;--no:#b3261e;--hit:#ffe27a}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,Arial,sans-serif;font-variant-numeric:tabular-nums}
+header{background:var(--main);color:var(--on)}
+.in{max-width:1240px;margin:auto;padding:0 20px}
+header .in{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;padding-block:14px}
+h1{font-size:24px;line-height:1.1;margin:0 auto 0 0}
+h2{font-size:22px;margin:0 0 8px}
+header label{display:flex;align-items:center;gap:8px}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{background:none;color:var(--on);border:0;border-bottom:4px solid transparent;border-radius:0}
+nav button[aria-selected=true]{border-color:var(--hit);font-weight:600}
+button,select,input,textarea{max-width:100%;font:inherit;color:inherit;min-height:44px;border:1px solid #8b9aa1;border-radius:6px;background:var(--bg);padding:8px 14px}
+button{cursor:pointer}button:hover{filter:brightness(.95)}
+header select{color:var(--ink)}
+.pri{background:var(--main);color:var(--on);border-color:var(--main)}
+:focus-visible{outline:3px solid #e0a800;outline-offset:2px}
+main.in{padding-block:24px 60px}
+#q{width:100%;font-size:22px;padding:14px 18px;border:2px solid var(--main)}
+.dim{color:var(--dim)}p{max-width:75ch}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
+.age{padding:8px 0;font-size:15px;background:var(--soft)}.age.old{background:#fff0c2}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}
+th{font-weight:600;font-size:14px;color:var(--dim);white-space:nowrap}
+.l{text-align:left}.mine{background:#e4f0f3}.z{color:#87949a}
+tr.m{cursor:pointer}tr.m:hover{background:var(--soft)}tr.m .mine{font-weight:700}
+.name{min-width:230px}.name button{display:block;text-align:left;border:0;background:none;padding:0;min-height:0;font-weight:600}
+.det td{background:var(--soft);text-align:left}
+.det .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px}
+.det h3{font-size:15px;margin:0 0 4px}.det ul{list-style:none;margin:0;padding:0;font-size:15px}
+.det li{display:flex;gap:10px;justify-content:space-between;border-bottom:1px solid var(--line);padding:3px 0}
+input[type=checkbox]{min-height:0;width:20px;height:20px;vertical-align:-4px}
+textarea{width:100%;min-height:150px;font-family:Consolas,monospace;resize:vertical}
+.ok{color:var(--ok)}.far{color:var(--far)}.no{color:var(--no)}.ok,.far,.no{font-weight:600}
+#sum{font-size:18px;font-weight:600}
+.drop{border:2px dashed #8b9aa1;border-radius:8px;padding:28px 20px;margin:16px 0}.drop.on{background:#e4f0f3}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 20px;border-radius:6px;max-width:90vw}
+@media(max-width:600px){.in{padding:0 14px}nav button{padding:8px 10px}.name{min-width:0}
+#res thead{display:none}#res,#res tbody,.det,.det td{display:block}tr.m{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--line);padding:10px 0}tr.m td{border:0;text-align:left;padding:4px 6px}tr.m .name{grid-column:1/-1}tr.m td[data-l]::before{content:attr(data-l);display:block;font-size:13px;font-weight:400;color:var(--dim)}
+#plan thead{display:none}#plan tr{display:block;border-bottom:1px solid var(--line);padding:8px 0}#plan td{display:block;border:0;text-align:left;padding:2px 6px}}
+@media print{main.in{padding:0}header,.np,.age,#toast{display:none!important}body{font-size:12px}th,td{padding:5px}.sign{display:flex!important}}
+.sign{display:none;gap:40px;margin-top:50px}.sign div{flex:1;border-top:1px solid #000;padding-top:6px}
+</style></head><body>
+<header><div class="in"><h1>AKSORA Malzeme Bul</h1>
+<nav role="tablist"><button role="tab" data-t="ara">Malzeme ara</button><button role="tab" data-t="liste">Liste kontrol</button><button role="tab" data-t="veri">Veri</button></nav>
+<label>İlim <select id="il"></select></label></div></header>
+<div class="age" id="age" hidden><div class="in" id="ageT"></div></div>
+<main class="in">
+<section id="ara">
+  <input id="q" type="search" autocomplete="off" aria-label="Malzeme kodu ya da adı" placeholder="Malzeme kodu ya da adı: nayy 95, trifaze sayaç…">
+  <p class="dim" id="info"></p>
+  <div class="scroll"><table id="res"></table></div>
+</section>
+<section id="liste" hidden>
+  <div class="np"><h2>İhtiyaç listesini yapıştır</h2>
+  <p class="dim">Excel'den malzeme kodu ve miktar sütunlarını kopyalayıp yapıştır. Hangisi ilinde var, hangisi başka ilden gelmeli, hangisi hiç yok, tek seferde görünür.</p>
+  <textarea id="need" aria-label="İhtiyaç listesi" placeholder="1000005044&#9;200&#10;1000000036&#9;50"></textarea>
+  <div class="bar"><button class="pri" id="check">Kontrol et</button><button id="clear">Temizle</button>
+  <label>Kaynak <select id="sys"><option value="">CDP ve EPP</option><option value="1">Yalnız CDP (71xx)</option><option value="0">Yalnız EPP (70xx)</option></select></label>
+  <label><input type="checkbox" id="dist"> İlçe depolarını da kullan</label></div></div>
+  <div id="out" hidden><h2 id="outH"></h2><p id="sum"></p><p class="no" id="bad"></p>
+  <div class="scroll"><table id="plan"></table></div>
+  <div class="bar np"><button class="pri" id="cpT">Talep metnini kopyala</button><button id="cpX">Excel için kopyala</button><button id="prn">Yazdır</button></div>
+  <p class="dim" id="note"></p>
+  <div class="sign"><div>Talep eden</div><div>Teslim eden</div><div>Onay</div></div></div>
+</section>
+<section id="veri" hidden>
+  <h2>Stok verisi</h2><p id="have"></p>
+  <div class="drop" id="drop"><p style="margin-top:0"><strong>AKSORA.xlsm dosyasını buraya bırak</strong> ya da seç. SAP MB52 dışa aktarımı (.xlsx) da olur, birden fazla dosya seçebilirsin.</p>
+  <input type="file" id="file" multiple accept=".xlsx,.xlsm" aria-label="Stok dosyası"></div>
+  <p id="log" role="status"></p>
+  <div id="share"><h2>Ekibe dağıt</h2><p>Bu düğme, güncel stokları içine gömülü tek bir dosya indirir. Ortak klasöre koy; açan herkes doğrudan arama yapar, dosya yüklemez.</p>
+  <button class="pri" id="save">Dağıtım dosyasını indir</button></div>
+  <p class="dim">Dosyalar yalnızca bu bilgisayarda okunur, internete gönderilmez. Fiyat ve değer bilgisi hiç alınmaz.</p>
+</section>
+</main><div id="toast" role="status" hidden></div>
+<script type="application/json" id="data">null</script>
+<script>
+const SRC='<!DOCTYPE html>\n'+document.documentElement.outerHTML; // pristine copy, used for the hand-out file
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const ILS={ARTVIN:'Artvin',GIRESUN:'Giresun',GUMUSHANE:'Gümüşhane',RIZE:'Rize',TRABZON:'Trabzon'},IK=Object.keys(ILS);
+const UY={1:'RIZE',2:'TRABZON',3:'GUMUSHANE',4:'GIRESUN',5:'ARTVIN'}; // last digit of the SAP plant code
+const TUR={A:'Ambar',I:'İlçe',Y:'Yüklenici'};
+const nf=n=>n.toLocaleString('tr-TR',{maximumFractionDigits:2});
+const fold=s=>String(s).toLocaleLowerCase('tr').replace(/ı/g,'i').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const mem={get(k){try{return localStorage.getItem('aksora-'+k)}catch{return null}},set(k,v){try{localStorage.setItem('aksora-'+k,v)}catch{}}};
+const toast=t=>{$('toast').textContent=t;$('toast').hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').hidden=true,3500)};
+
+/* D = {dates:{il:iso}, mats:{kod:[ad,birim]}, deps:[[il,tur,uy,kod,ad]], rows:[[depIndex,kod,parti,miktar]]} */
+let D=JSON.parse($('data').textContent),M=new Map(),il=mem.get('il')||'TRABZON',open=null,plan=null;
+if(!ILS[il])il='TRABZON';
+// stock that can be handed out: new or batchless, in a warehouse or district store that isn't for dismantled, scrap or idle goods
+const usable=(d,p)=>d[1]!=='Y'&&(p==='YENI'||p==='')&&!/demontaj|hurda|atil|\bdm\b/.test(fold(d[4]));
+function index(){
+  M=new Map();if(!D)return;
+  for(const [k,[ad,br]] of Object.entries(D.mats))M.set(k,{k,ad,br,f:fold(k+' '+ad),sum:{},all:0,rows:[]});
+  for(const [i,k,p,q] of D.rows){const m=M.get(k),d=D.deps[i],u=usable(d,p);m.rows.push({d,p,q,u});if(u&&q>0){m.sum[d[0]]=(m.sum[d[0]]||0)+q;m.all+=q}}
+}
+/* ---- search ---- */
+function search(){
+  const t=fold($('q').value).split(/\s+/).filter(Boolean);
+  if(!D){$('info').textContent='Henüz stok verisi yok. Veri sekmesinden dosyanı yükle.';$('res').innerHTML='';return}
+  if(!t.length){$('info').textContent=`${nf(M.size)} malzeme hazır. Yazmaya başla; kelimelerin sırası ve Türkçe karakter önemli değil.`;$('res').innerHTML='';return}
+  const hit=[...M.values()].filter(m=>t.every(w=>m.f.includes(w))).sort((a,b)=>(b.sum[il]>0)-(a.sum[il]>0)||(b.all>0)-(a.all>0)||a.ad.localeCompare(b.ad,'tr'));
+  $('info').textContent=hit.length?`${nf(hit.length)} malzeme${hit.length>80?', ilk 80 gösteriliyor':''}. Rakamlar ambar ve ilçelerdeki kullanılabilir stok; depolar için satıra tıkla.`:'Eşleşen malzeme yok. Daha kısa yaz ya da kodu dene.';
+  const ord=[il,...IK.filter(x=>x!==il)];
+  $('res').innerHTML=!hit.length?'':`<thead><tr><th class="l">Malzeme</th>${ord.map((x,i)=>`<th class="${i?'':'mine'}">${ILS[x]}</th>`).join('')}<th>Birim</th><th></th></tr></thead><tbody>`+hit.slice(0,80).map(m=>
+    `<tr class="m" data-k="${esc(m.k)}"><td class="l name"><button aria-expanded="${open===m.k}">${esc(m.ad)}</button><span class="dim">${esc(m.k)}</span></td>`+
+    ord.map((x,i)=>{const v=m.sum[x]||0;return`<td data-l="${ILS[x]}" class="${i?'':'mine'}${v?'':' z'}">${v?nf(v):'yok'}</td>`}).join('')+
+    `<td data-l="Birim">${esc(m.br)}</td><td><button data-add="${esc(m.k)}">Ekle</button></td></tr>`+(open===m.k?detail(m,ord):'')).join('')+'</tbody>';
+}
+const detail=(m,ord)=>`<tr class="det"><td colspan="8"><div class="g">`+ord.map(x=>{
+  const r=m.rows.filter(r=>r.d[0]===x&&r.q).sort((a,b)=>b.u-a.u||b.q-a.q);
+  return r.length?`<div><h3>${ILS[x]}</h3><ul>${r.map(r=>`<li><span class="${r.u?'':'dim'}">${esc(r.d[4])} <span class="dim">${esc(r.d[2]+' '+r.d[3])}${r.d[1]==='Y'?', yüklenici':''}${r.p&&r.p!=='YENI'?', '+esc(r.p):''}</span></span><b>${nf(r.q)}</b></li>`).join('')}</ul></div>`:''}).join('')+'</div></td></tr>';
+/* ---- need list ---- */
+function num(s){ // Turkish and plain notation: 1.250 / 1.250,5 / 16,73 / 16.73
+  s=s.trim();if(!/^\d[\d.,]*$/.test(s))return NaN;
+  if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');
+  return +s}
+function parse(txt){
+  const want=new Map(),bad=[],noQ=[];
+  for(const line of txt.split(/\r?\n/)){
+    if(!line.trim())continue;
+    const c=line.match(/(?:^|\D)(\d{10})(?!\d)/);if(!c){if(/\d/.test(line)||want.size)bad.push(line.trim());continue}
+    const at=line.indexOf(c[1]),tail=line.slice(at+10).trim(),head=line.slice(0,at).trim();
+    const cells=tail.split(/[\t;]|\s+/).map(num).filter(n=>!isNaN(n)&&n>0);
+    let q=cells.length?cells[cells.length-1]:NaN;
+    if(isNaN(q)&&!tail)q=num(head); // quantity before the code
+    if(!(q>0)){noQ.push(c[1]);q=1}
+    want.set(c[1],(want.get(c[1])||0)+q);
+  }
+  return{want,bad,noQ};
+}
+const r2=n=>Math.round(n*1000)/1000;
+function source(m,q,sys){ // warehouses before districts, own province before others, largest stock first
+  let left=q;const take=[];
+  const rank=r=>(r.d[0]===il?0:1)+(r.d[1]==='I'?2:0);
+  const pool=new Map();
+  for(const r of m.rows)if(r.u&&r.q>0&&(r.d[1]==='A'||$('dist').checked)&&(!sys||r.d[2][1]===sys)){const p=pool.get(r.d);p?p.q+=r.q:pool.set(r.d,{d:r.d,q:r.q})}
+  for(const r of [...pool.values()].sort((a,b)=>rank(a)-rank(b)||b.q-a.q)){if(left<=0)break;const n=Math.min(left,r.q);take.push({d:r.d,n:r2(n)});left=r2(left-n)}
+  return{take,left:Math.max(0,left)};
+}
+function check(){
+  if(!D){tab('veri');toast('Önce stok verisini yükle');return}
+  mem.set('need',$('need').value);
+  const{want,bad,noQ}=parse($('need').value);
+  if(!want.size){$('out').hidden=true;plan=null;toast('Listede 10 haneli malzeme kodu bulamadım');return}
+  plan=[...want].map(([k,q])=>{const m=M.get(k);if(!m)return{k,q,ad:'',br:'',take:[],left:q,st:'kod'};
+    const s=source(m,q,$('sys').value);return{k,q,ad:m.ad,br:m.br,...s,st:s.left?'eksik':s.take.every(t=>t.d[0]===il)?'var':'il'}});
+  const c=s=>plan.filter(p=>p.st===s).length;
+  $('outH').textContent=`${ILS[il]} ihtiyaç listesi, ${new Date().toLocaleDateString('tr-TR')}`;
+  $('sum').textContent=[`${plan.length} kalem`,c('var')&&`${c('var')} kendi ilinde var`,c('il')&&`${c('il')} başka ilden tamamlanır`,c('eksik')&&`${c('eksik')} eksik kalıyor`,c('kod')&&`${c('kod')} kod stokta görünmüyor`].filter(Boolean).join(' · ');
+  $('bad').textContent=[bad.length&&`Okunamayan ${bad.length} satır: ${bad.slice(0,3).join(' | ')}${bad.length>3?' …':''}`,noQ.length&&`Miktarı olmayan kodlar 1 sayıldı: ${noQ.slice(0,5).join(', ')}${noQ.length>5?' …':''}`].filter(Boolean).join('. ');
+  const L={var:['ok','İlinde var'],il:['far','Başka ilden'],eksik:['no','Eksik'],kod:['no','Kod yok']};
+  $('plan').innerHTML='<thead><tr><th class="l">Malzeme</th><th>İhtiyaç</th><th class="l">Durum</th><th class="l">Nereden</th></tr></thead><tbody>'+plan.map(p=>
+    `<tr><td class="l name"><b>${esc(p.ad||'Bilinmeyen malzeme')}</b><br><span class="dim">${esc(p.k)}</span></td><td>${nf(p.q)} ${esc(p.br)}</td><td class="l ${L[p.st][0]}">${L[p.st][1]}${p.st==='eksik'?': '+nf(p.left):''}</td><td class="l">${p.take.map(t=>`${nf(t.n)} · ${ILS[t.d[0]]}, ${esc(t.d[4])} <span class="dim">${esc(t.d[2]+' '+t.d[3])}</span>`).join('<br>')||'-'}</td></tr>`).join('')+'</tbody>';
+  $('note').textContent='Öneri sırası: önce ilinin ambarları, sonra diğer illerin ambarları'+($('dist').checked?', en son ilçe depoları. ':'. İlçe depoları hesaba katılmadı. ')+'Yüklenici, hurda, demontaj, atıl ve çıkma stok önerilmez. Bu bir öneridir, stokta rezervasyon yapmaz.';
+  $('out').hidden=false;
+}
+async function copy(t){
+  try{await navigator.clipboard.writeText(t)}catch{const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();const ok=document.execCommand('copy');a.remove();if(!ok)return toast('Kopyalanamadı')}
+  toast('Kopyalandı');
+}
+function talep(){ // one block per source province
+  const by={};for(const p of plan)for(const t of p.take)if(t.d[0]!==il)(by[t.d[0]]??=[]).push(`- ${p.k} ${p.ad}: ${nf(t.n)} ${p.br} (${t.d[4]}, ${t.d[2]} ${t.d[3]})`);
+  const miss=plan.filter(p=>p.left).map(p=>`- ${p.k} ${p.ad}: ${nf(p.left)} ${p.br}`);
+  const o=Object.entries(by).map(([x,l])=>`${ILS[x]} stoklarından:\n${l.join('\n')}`);
+  if(!o.length&&!miss.length)return'';
+  return`Merhaba,\n\n${ILS[il]} için aşağıdaki malzemelere ihtiyacımız var.\n\n`+(o.length?o.join('\n\n')+'\n\nUygunsa transferini rica ederiz.\n':'')+(miss.length?`\nStoklarda karşılığı bulunamayanlar:\n${miss.join('\n')}\n`:'')+`\nStok tarihi: ${dateTxt(oldest())}\n\nTeşekkürler.`;
+}
+$('cpT').onclick=()=>{const t=talep();t?copy(t):toast('Hepsi kendi ilinde var, talebe gerek yok')};
+$('cpX').onclick=()=>copy(['Malzeme\tAçıklama\tİhtiyaç\tBirim\tDurum\tEksik\tİl\tDepo\tÜY\tDepo kodu\tAlınacak',...plan.flatMap(p=>(p.take.length?p.take:[null]).map(t=>[p.k,p.ad,nf(p.q),p.br,{var:'İlinde var',il:'Başka ilden',eksik:'Eksik',kod:'Kod yok'}[p.st],nf(p.left),...(t?[ILS[t.d[0]],t.d[4],t.d[2],t.d[3],nf(t.n)]:['','','','',''])].join('\t')))].join('\n'));
+$('prn').onclick=()=>window.print();
+/* ---- reading Excel files, no library: zip + the sheet XML ---- */
+async function unzip(buf){
+  const v=new DataView(buf),u=new Uint8Array(buf),td=new TextDecoder();let e=buf.byteLength-22;
+  while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw Error('Excel dosyası değil (.xlsx ya da .xlsm olmalı)');
+  const f=new Map();let p=v.getUint32(e+16,true);
+  for(let n=v.getUint16(e+10,true);n--;){const nl=v.getUint16(p+28,true);
+    f.set(td.decode(u.subarray(p+46,p+46+nl)),{m:v.getUint16(p+10,true),s:v.getUint32(p+20,true),o:v.getUint32(p+42,true)});
+    p+=46+nl+v.getUint16(p+30,true)+v.getUint16(p+32,true)}
+  return async name=>{const x=f.get(name);if(!x)return'';
+    const o=x.o+30+v.getUint16(x.o+26,true)+v.getUint16(x.o+28,true),b=u.subarray(o,o+x.s);
+    return x.m?new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text():td.decode(b)};
+}
+const xml=s=>s.replace(/&(#x?[\da-f]+|\w+);/gi,(a,c)=>c[0]==='#'?String.fromCodePoint(c[1].toLowerCase()==='x'?parseInt(c.slice(2),16):+c.slice(1)):({amp:'&',lt:'<',gt:'>',quot:'"',apos:"'"})[c]??a);
+const texts=s=>xml([...s.replace(/<rPh[\s\S]*?<\/rPh>/g,'').matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map(m=>m[1]).join(''));
+async function book(file){
+  const rd=await unzip(await file.arrayBuffer());
+  const rel={};for(const m of (await rd('xl/_rels/workbook.xml.rels')).matchAll(/<Relationship\s[^>]*>/g))rel[m[0].match(/\sId="([^"]+)/)[1]]=m[0].match(/\sTarget="([^"]+)/)[1];
+  const sh=[...(await rd('xl/workbook.xml')).matchAll(/<sheet\s[^>]*>/g)].map(m=>({n:xml(m[0].match(/\sname="([^"]*)/)[1]),p:rel[m[0].match(/r:id="([^"]+)/)[1]]}));
+  if(!sh.length)throw Error('Excel dosyası okunamadı');
+  const ss=[...(await rd('xl/sharedStrings.xml')).matchAll(/<si>([\s\S]*?)<\/si>|<si\/>/g)].map(m=>texts(m[1]||''));
+  return{names:sh.map(s=>s.n),async rows(n){
+    const p=sh.find(s=>s.n===n).p,x=await rd(p[0]==='/'?p.slice(1):'xl/'+p),out=[];
+    for(const r of x.matchAll(/<row\s([^>]*?)>([\s\S]*?)<\/row>/g)){
+      const a=[];for(const c of r[2].matchAll(/<c\s([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)){
+        const ref=c[1].match(/r="([A-Z]+)/)[1],t=c[1].match(/\bt="(\w+)/)?.[1];if(!c[2])continue;
+        let i=0;for(const ch of ref)i=i*26+ch.charCodeAt()-64;
+        const v=c[2].match(/<v[^>]*>([\s\S]*?)<\/v>/)?.[1];
+        a[i-1]=t==='s'?ss[+v]:t==='inlineStr'?texts(c[2]):t==='str'?xml(v||''):v===undefined?'':t==='e'?'':+v}
+      out[+r[1].match(/r="(\d+)/)[1]-1]=a}
+    return out}};
+}
+const xlDate=n=>new Date(Date.UTC(1899,11,30)+n*864e5).toISOString().slice(0,16); // Excel serial, kept as wall time
+const HEAD={uy:['üy','üretim yeri'],dk:['dpyr','depo yeri','depo'],dn:['depo yeri tanımı','depo adı'],k:['malzeme'],ad:['malzeme kısa metni','malzeme tanımı'],pr:['parti','değerleme türü'],q:['tahditsiz','tahditsiz kullanılabilir','tahditsiz kullnlb.','tahditsiz kull.','miktar'],br:['birim','temel ölçü birimi','töb']};
+const turOf=k=>k[0]==='D'?'A':k[0]==='K'?'I':'Y';
+async function read(files){
+  const got={};let n=0; // il -> {date, rows}
+  const put=(x,date,tur,r)=>{const g=got[x]??={date,rows:[]};if(date<g.date)g.date=date;g.rows.push([tur,...r]);n++};
+  for(const f of files){
+    const b=await book(f),live=b.names.filter(s=>/^_AKLIVE_[A-Z]+_(TUM|ILC|YUK)$/.test(s));
+    if(live.length){
+      for(const s of live){
+        const[,,x,t]=s.split('_');if(!ILS[x])continue;
+        $('log').textContent=`Okunuyor: ${ILS[x]}…`;await new Promise(r=>setTimeout(r));
+        const R=await b.rows(s),want=+R[3]?.[0],date=xlDate(+R[2]?.[0]);let c=0;
+        for(const r of R.slice(6))if(r?.[0]&&r[6]){put(x,date,{TUM:'A',ILC:'I',YUK:'Y'}[t],[r[0],r[1],r[2],r[6],r[7],r[5],r[8],r[9]]);c++}
+        if(c!==want)throw Error(`${s}: ${want} satır olmalı, ${c} okundu. AKSORA'da o ili yenileyip tekrar dene`);
+      }
+    }else{
+      const R=await b.rows(b.names[0]);let col,h=-1;
+      for(let i=0;i<Math.min(R.length,30)&&h<0;i++){const a=Array.from(R[i]||[],v=>String(v??'').trim().toLocaleLowerCase('tr'));
+        col=Object.fromEntries(Object.entries(HEAD).map(([k,o])=>[k,o.map(z=>a.indexOf(z)).find(z=>z>=0)??-1]));
+        if(['uy','dk','k','q'].every(k=>col[k]>=0))h=i}
+      if(h<0)throw Error(`${f.name}: ÜY, DpYr, Malzeme ve Tahditsiz sütunlarını bulamadım`);
+      const d=new Date(f.lastModified),date=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,16),g=(r,k)=>col[k]<0?'':r[col[k]];
+      for(const r of R.slice(h+1)){const u=String(r?.[col.uy]??'').trim(),x=/^7[01]5[1-5]$/.test(u)&&UY[u[3]];if(!x||!g(r,'k'))continue;
+        const q=g(r,'q');put(x,date,turOf(String(g(r,'dk')||'-').trim()),[u,g(r,'dk'),g(r,'dn')||g(r,'dk'),g(r,'k'),g(r,'ad'),g(r,'pr'),typeof q==='number'?q:num(String(q||0)),g(r,'br')])}
+    }
+  }
+  if(!n)throw Error('Dosyada 5 ile ait stok satırı bulamadım');
+  // provinces in the new files replace the old ones, the rest stay
+  const N={dates:{...D?.dates},mats:{},deps:[],rows:[]},ix=new Map();
+  const add=(x,t,u,dk,dn,k,ad,p,q,br)=>{const y=[x,t,u,dk,dn].join('|');if(!ix.has(y)){ix.set(y,N.deps.length);N.deps.push([x,t,u,dk,dn])}
+    const o=N.mats[k];if(!o||!o[0])N.mats[k]=[ad,br];N.rows.push([ix.get(y),k,p,q])};
+  if(D)for(const[i,k,p,q]of D.rows){const d=D.deps[i];if(!got[d[0]])add(...d,k,D.mats[k][0],p,q,D.mats[k][1])}
+  const S=v=>String(v??'').trim();
+  for(const[x,g]of Object.entries(got)){N.dates[x]=g.date;for(const[t,u,dk,dn,k,ad,p,q,br]of g.rows)add(x,t,S(u),S(dk),S(dn),S(k).replace(/^0+/,''),S(ad),S(p),+q||0,S(br))}
+  D=N;return{n,ils:Object.keys(got)};
+}
+async function load(files){
+  if(!files.length)return;
+  if(!('DecompressionStream'in window)){$('log').textContent='Bu tarayıcı eski. Güncel Edge ya da Chrome ile aç.';return}
+  $('log').textContent='Okunuyor…';
+  try{const r=await read(files);index();refresh();$('log').textContent=`Tamam: ${nf(r.n)} satır okundu (${r.ils.map(x=>ILS[x]).join(', ')}). Şimdi arama yapabilir ya da dağıtım dosyasını indirebilirsin.`}
+  catch(e){$('log').textContent='Okunamadı. '+e.message}
+}
+$('file').onchange=e=>load([...e.target.files]).then(()=>e.target.value='');
+for(const n of['dragover','dragleave','drop'])addEventListener(n,e=>{e.preventDefault();$('drop').classList.toggle('on',n==='dragover');if(n==='drop'){tab('veri');load([...e.dataTransfer.files])}});
+$('save').onclick=()=>{
+  const js=JSON.stringify(D).replace(/</g,'\\u003c');
+  const html=SRC.replace(/(<script type="application\/json" id="data">)[\s\S]*?(<\/script>)/,(_,a,b)=>a+js+b);
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));a.download='AKSORA-Malzeme-Bul.html';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e4);
+};
+/* ---- shell ---- */
+const oldest=()=>Object.values(D.dates).sort()[0],dateTxt=s=>s.slice(0,10).split('-').reverse().join('.')+' '+s.slice(11);
+function refresh(){
+  $('age').hidden=!D;$('share').hidden=!D;
+  if(D){const o=oldest(),day=Math.floor((Date.now()-new Date(o))/864e5),missing=IK.filter(x=>!D.dates[x]);
+    $('age').className='age'+(day>=3?' old':'');
+    $('ageT').textContent=`Stok tarihi: ${dateTxt(o)}`+(day>=3?`. Veri ${day} günlük, güncel stok farklı olabilir.`:'')+(missing.length?` Verisi olmayan iller: ${missing.map(x=>ILS[x]).join(', ')}.`:'');
+    $('have').textContent=`${nf(D.rows.length)} satır, ${nf(M.size)} malzeme, ${nf(D.deps.length)} depo yüklü.`}
+  else $('have').textContent='Henüz veri yok.';
+  search();if(!$('out').hidden)check();
+}
+function tab(t){for(const b of document.querySelectorAll('nav button')){const on=b.dataset.t===t;b.setAttribute('aria-selected',on);$(b.dataset.t).hidden=!on}if(t==='ara')$('q').focus()}
+document.querySelector('nav').onclick=e=>e.target.dataset.t&&tab(e.target.dataset.t);
+$('il').innerHTML=IK.map(x=>`<option value="${x}">${ILS[x]}</option>`).join('');$('il').value=il;
+$('il').onchange=()=>{il=$('il').value;mem.set('il',il);refresh()};
+$('q').oninput=()=>{open=null;search()};
+$('res').onclick=e=>{
+  const a=e.target.closest('[data-add]')?.dataset.add;
+  if(a){const v=$('need').value.trimEnd();$('need').value=(v?v+'\n':'')+a+'\t1';mem.set('need',$('need').value);toast('Listeye 1 adet eklendi, miktarı Liste kontrol sekmesinde değiştir');return}
+  const r=e.target.closest('tr.m');if(r){open=open===r.dataset.k?null:r.dataset.k;search()}
+};
+$('need').value=mem.get('need')||'';$('need').oninput=()=>mem.set('need',$('need').value);
+$('check').onclick=check;$('sys').onchange=$('dist').onchange=()=>{if(plan)check()};
+$('clear').onclick=()=>{$('need').value='';mem.set('need','');$('out').hidden=true;plan=null};
+index();refresh();tab(D?'ara':'veri');
+}
+</script></body></html>
