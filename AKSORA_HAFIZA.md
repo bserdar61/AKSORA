@@ -1108,3 +1108,7 @@ AKSORA\KAYITLAR           AKSORA_SAP_TESHIS.txt, AKSORA_BIRIM/TASARIM_ONCESI_* y
   Düzeltme (ATIL_SIMULE): bekleyen nakil girişleri, günün ilk sarf / çıkış hareketinden (faz 4) önce katmana eklenir.
 - Kalan farklar kural / liste farkı: holding (a) her 101'i yeni sayıyor, nakille gelenin yaşını taşımıyor; (b) girişle eşleşmeyen eski stoğu (ör. 24 ayda hiç hareketsiz pas sökücü 1478 adet) atıl saymıyor; (c) 30.11 tarihli, sonrası değişen stok.
 - Denenip bırakılan: CDP'de alışı görünmeyen nakil satırlarını ÜY içi nakil saymak (holding uyumu bozuldu).
+
+## 24.12.2026 — Kurulum paketi
+- kurulum/KUR.bat + KURULUM/KUR.ps1: Belgeler\AKSORA'ya kopyalar (eski xlsm yedeklenir), Unblock-File, Excel güvenilir konum (HKCU), masaüstü + Başlat simgesi (AKSORA_BASLAT.hta), isteğe bağlı açar.
+- Paket ~42 MB: e-posta eki sınırını aşar; OneDrive / Drive bağlantısı veya USB ile gönderilir. SAP teşhis dosyası pakete konmaz.

@@ -1,0 +1,17 @@
+AKSORA KURULUM
+==============
+
+1) ZIP dosyasina sag tik -> "Tumunu ayikla" -> Ayikla.
+2) Acilan AKSORA klasorundeki "KUR" dosyasina cift tiklayin.
+   Windows "Bilinmeyen yayimci / Calistir" sorarsa "Calistir"a tiklayin.
+3) "AKSORA kuruldu" mesajinda "Evet" deyin. Sonra hep masaustundeki AKSORA simgesinden acin.
+
+KUR ne yapar:
+- AKSORA klasorunu Belgeler\AKSORA'ya kopyalar (eski AKSORA.xlsm varsa once yedekler).
+- Dosyalarin "internetten geldi" isaretini kaldirir ve klasoru Excel'de guvenilir konum yapar
+  (makrolar bu yuzden uyarisiz calisir).
+- Masaustu ve Baslat menusune AKSORA simgesi koyar.
+Yonetici izni gerekmez, hicbir dosya silinmez.
+
+SAP: SAP GUI -> Secenekler -> Erisilebilirlik ve Komut Dosyasi -> "Komut dosyasini etkinlestir" acik olmali.
+SAP baglanirken onay sorarsa "Izin ver"e kendiniz tiklayin.
