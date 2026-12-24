@@ -58,16 +58,22 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--ana);outline-of
 <script>
 "use strict";
 // Bu dosyayı değiştirince olustur.sh çalıştır; İSAYA TARA.html ondan üretilir.
-/* Ad sırası: irsaliye no, talep no, 351 belgesi, 101 belgesi, diğer hareketler,
-   411/415 belgesi, açıklama. Evrakta bulunmayan parça atlanır; 411/415 varsa sona Q_EKI gelir. */
-const ALANLAR = ["İrsaliye No", "Talep No", "351 belge no", "101 belge no", "Diğer belge no", "411/415 belge no", "Açıklama"];
-const Q_EKI = "Q_KALDIRMA_İŞLEMİ";
+/* Evrak türüne göre ad:
+   Çıkış        irsaliye - talep - 351 - 101 - (411/415) - talep eden birim - (Q Kaldırma)
+   Aktarım      aynı sıra, isim yerine "<talep edilen> <talep eden> Aktarım" (iller veya ambarlar)
+   Yeni gelen   firma - irsaliye - 101 - AKSA GELEN / EDAŞ GELEN
+   Tutanak      tutanak no - sayfa sırasıyla belge no'lar - proje adı
+   Evrakta bulunmayan parça atlanır. */
+const Q_EKI = "Q Kaldırma";
+const ILLER = { ARTVIN: "Artvin", RIZE: "Rize", TRABZON: "Trabzon", GIRESUN: "Giresun", GUMUSHANE: "Gümüşhane" };
+const AMBARLAR = { YATIRIM: "Yatırım", ISLETME: "İşletme", "PLANLI BAKIM": "Planlı Bakım" };
 
 const kat = m => m.toLocaleUpperCase("tr").replace(/[İŞĞÜÖÇÂÎ]/g, h => "ISGUOCAI"["İŞĞÜÖÇÂÎ".indexOf(h)]);
 const TURLER = {
   belge: /MALZEME GIR|CIKIS BELGESI|ELGE NO ?\/|KAYIT TARIHI|ESL\.? ?ALAN|MALZEME TANIMI|FIS ?\/ ?IRS/g,
-  irsaliye: /OZELLESTIRME|SENARYO|TEMELIRSALIYE|IRSALIYE (TIPI|TARIHI|ZAMANI)|SEVK (TARIHI|ZAMANI)|ETTN|SAP BELGE|URUN TANIMI|E-IRSALIYE/g,
+  irsaliye: /OZELLESTIRME|SENARYO|TEMELIRSALIYE|IRSALIYE (TIPI|TARIHI|ZAMANI)|SEVK (TARIHI|ZAMANI)|ETTN|SAP BELGE|URUN TANIMI|E-IRSALIYE|TR1\.2/g,
   form: /STOK NAKIL|SIPARIS FORMU|TALEP (NO|EDEN|EDILEN)|ISTENEN|VERILEN|PROJE (KODU|ADI)/g,
+  tutanak: /TESELLUM|TUTANAGI|ISLEM YAPILACAK|GRUP.?PROJE|AIT OLDUGU|MALZEMENIN|YUKARIDA BELIRTILEN/g,
 };
 function turBul(metinler) {
   const m = kat(metinler.join("\n"));
@@ -76,11 +82,19 @@ function turBul(metinler) {
 }
 
 function temizle(m) {
-  return m.replace(/[\\/:*?"<>|\x00-\x1f]+/g, " ").trim();
+  return m.replace(/[\\/:*?"<>|\x00-\x1f]+/g, " ").replace(/\s+/g, " ").trim();
 }
-function aciklamaDuzenle(m) {
-  return temizle(m).replace(/^[^\p{L}\d]+|[^\p{L}\d)]+$/gu, "")
-    .replace(/^(\d{2}(?:\.[\p{L}\d_]+)+)\s+/u, "$1.").replace(/\s+/g, "_");
+const kirp = m => temizle(m).replace(/^[^\p{L}\d]+|[^\p{L}\d)]+$/gu, "");
+/* Proje kodunda karışan 0/O: "26.08.0B.01" -> "26.08.OB.01", "26.O8" -> "26.08" */
+const projeDuzelt = m => m.replace(/^\d{2}(\.[\p{L}\d]+)+/u, k => k.split(".")
+  .map(x => /^[\dOo]+$/.test(x) ? x.replace(/O/gi, "0") : x.replace(/0(?=\p{L})|(?<=\p{L})0/gu, "O")).join("."));
+/* "26.GR.02 ENGİNDERE" -> "26.GR.02.ENGİNDERE" */
+const projeNokta = m => m.replace(/^(\d{2}(?:\.[\p{L}\d]+)+) /u, "$1.");
+const basHarf = m => m.toLocaleLowerCase("tr").replace(/(^|[\s.-])(\p{L})/gu, (_, a, h) => a + h.toLocaleUpperCase("tr"));
+/* Firma unvanının ilk iki kelimesi: "ALKAN AYAKKABI VE DERI MA" -> "Alkan Ayakkabı" */
+function firmaKisalt(m) {
+  const k = m.split(" "), dur = k.findIndex((x, i) => i && /^(VE|SAN|TIC|LTD|STI|A\.?S|INS)\b/.test(kat(x)));
+  return basHarf(k.slice(0, Math.min(2, dur < 0 ? 2 : dur)).join(" "));
 }
 // OCR'ın rakam yerine koyduğu harfler. En az 8 gerçek rakam yoksa numara sayılmaz.
 const RK = "[\\dOoQDIl|SBZ]";
@@ -89,7 +103,7 @@ function onHane(m) {
   const e = m.replace(/\s/g, "").match(new RegExp(`^[^\\p{L}\\d]*(${RK}{10})(?:(?!\\d)|(?=.?20\\d\\d(?!\\d)))`, "u"));   // arkadan yıl gelebilir, "/" okunmamış olsa da
   return e && e[1].replace(/\D/g, "").length >= 8 ? rakam(e[1]) : null;
 }
-const IRSALIYE = new RegExp(`(?<![A-Z\\d])([A-Z4]{3})(2[0O]\\d\\d${RK}{9})(?![A-Z\\d])`, "g");
+const IRSALIYE = new RegExp(`(?<![A-Z\\d])((?=\\d*[A-Z])[A-Z\\d]{3})(2[0O]\\d\\d${RK}{9})(?![A-Z\\d])`, "g");
 
 /* Oy sandığı: değer -> kaç okumada görüldü. */
 const oyVer = (m, d, n = 1) => { if (d) m.set(d, (m.get(d) || 0) + n); };
@@ -100,6 +114,7 @@ function guvenli(m) {
   const s = sirala(m), ilk = s[0]?.[1] || 0, aykiri = s.slice(1).reduce((t, x) => t + x[1], 0);
   return aykiri ? ilk >= 3 && ilk >= 2 * aykiri : ilk >= 2;
 }
+const anahtar = m => kat(m).replace(/[^A-Z\d]/g, "").replace(/O/g, "0").replace(/I/g, "1");
 const birinci = m => sirala(m)[0]?.[0] || "";
 function karar(m) {
   const s = sirala(m);
@@ -135,11 +150,17 @@ const seriUygula = (m, seri) => {
   for (const [d, n] of m) oyVer(y, seri ? seri + d.slice(3) : d, n);
   return y;
 };
+/* Formdaki birim adı 16 harfte kesiliyor: "26.GR.02 ENGİNDE". Açıklama bunun devamıysa true.
+   Tek harflik okuma farkı hoş görülür. */
+function devamiMi(uzun, kisa) {
+  const u = anahtar(uzun), k = anahtar(kisa);
+  return k.length > 3 && u.length >= k.length && [...k].filter((h, i) => h !== u[i]).length <= 1;
+}
 /* İ/I, Ü/U, O/0 farkı ayrı değer sayılmaz; en çok görülen yazım seçilir. */
 function yazimBirlestir(m) {
   const grup = new Map();
   for (const [d, n] of m) {
-    const k = kat(d).replace(/[^A-Z\d]/g, "").replace(/O/g, "0").replace(/I/g, "1");
+    const k = anahtar(d);
     if (!grup.has(k)) grup.set(k, new Map());
     oyVer(grup.get(k), d, n);
   }
@@ -148,34 +169,62 @@ function yazimBirlestir(m) {
   return y;
 }
 
+/* Formdaki "Talep Eden/Edilen Birim" kutusu: üst satır şirket ve il, alt satır birim. */
+function birimOku(satirlar, desen) {
+  const i = satirlar.findIndex(s => desen.test(kat(s)));
+  if (i < 0) return {};
+  const kes = m => m.slice(0, (kat(m) + " TALEP N").search(/.?TALEP N|TARIH/));
+  const ust = kat(kes(satirlar[i].slice(kat(satirlar[i]).match(desen).index + 10)));
+  const alt = satirlar.slice(i + 1).find(s => /\p{L}{2}/u.test(s)) || "";
+  return {
+    il: Object.keys(ILLER).find(x => ust.includes(x)),
+    birim: /TALEP|TARIH|PROJE/.test(kat(alt)) ? "" : projeDuzelt(kirp(alt)),
+  };
+}
+
+const ALAN_ADLARI = ["irsaliye", "talep", "sapNo", "belgeNo", "aciklama", "tutanakNo",
+  "edenIl", "edenBirim", "edilenIl", "edilenBirim"];
 function sayfaCoz(metinler) {
-  const o = { tur: turBul(metinler), irsaliye: new Map(), talep: new Map(), sapNo: new Map(), belgeNo: new Map(), hareket: new Map(), aciklama: new Map() };
+  const o = { tur: turBul(metinler), hareket: new Map(), uretimYeri: new Map() };
+  for (const a of [...ALAN_ADLARI, "sirket"]) o[a] = new Map();
   o.bos = metinler.every(m => (m.match(/[\p{L}\d]{3,}/gu) || []).length < 5);
+  if (o.tur !== "belge") for (const metin of metinler) {
+    // Yeni gelen malzemede alıcı şirket, unvanından veya vergi numarasından
+    const K = kat(metin);
+    if (/AKSA ELEKTRIK|2610389343/.test(K)) oyVer(o.sirket, "AKSA");
+    if (/CORUH ELEKTRIK|ELEKTRIK DAGIT|2610333516/.test(K)) oyVer(o.sirket, "EDAŞ");
+  }
   if (!o.tur) return o;
   for (const metin of metinler) {
     // Aynı okumada tekrar eden değer tek oy sayılır.
-    const bu = { irsaliye: new Set(), talep: new Set(), sapNo: new Set(), belgeNo: new Set(), aciklama: new Set() };
-    const yedek = new Set();
-    for (const satir of metin.split(/\r?\n/)) {
+    const bu = Object.fromEntries(ALAN_ADLARI.map(a => [a, new Set()])), yedek = new Set();
+    const satirlar = metin.split(/\r?\n/);
+    for (const satir of satirlar) {
       const K = kat(satir), sonra = d => { const e = K.match(d); return e && onHane(K.slice(e.index + e[0].length)); };
-      for (const e of K.matchAll(IRSALIYE)) bu.irsaliye.add(e[1].replace(/4/g, "A") + rakam(e[2]));
+      for (const e of K.matchAll(IRSALIYE)) bu.irsaliye.add(e[1].replace(/^1/, "I").replace(/^0/, "O") + rakam(e[2]));   // seri harfle başlar
+      const t = K.match(/(?<!\d)(\d\d) ?[./] ?(20\d\d) ?[./] ?(\d\d) ?[-–—] ?(\d{1,4})(?!\d)/);
+      if (t && (o.tur === "tutanak" || o.tur === "belge")) bu.tutanakNo.add(`${t[1]}.${t[2]}.${t[3]}-${t[4]}`);
       if (o.tur === "form") {
         bu.talep.add(sonra(/ALEP N[O0][^\d]{0,3}/));
         for (const e of K.matchAll(/(?<!\d)49\d{8}(?!\d)/g)) yedek.add(e[0]);
       } else if (o.tur === "irsaliye") {
         bu.sapNo.add(sonra(/(ELGE|SAP.{0,8}) N[O0][^\d]{0,3}/));
-      } else {
+      } else if (o.tur === "belge") {
         const e = K.match(new RegExp(`(?<!\\d)(${RK}{10})\\s*[/|]\\s*20\\d\\d`));
         bu.belgeNo.add(e ? onHane(e[1]) : sonra(/ELGE N[O0].{0,3}ILI\W*/));
         const fis = sonra(/RSALIYE N[O0][^\d]{0,3}/);
         if (fis?.startsWith("49")) bu.talep.add(fis);
         const a = satir.match(/^.{0,4}[çc][ıi]klama[^\p{L}\d]+(.+)$/iu);
-        if (a) bu.aciklama.add(aciklamaDuzenle(a[1]));
+        if (a) bu.aciklama.add(projeDuzelt(kirp(a[1])));
         // "... 7055 D010 C 351": üretim yeri, depo, G/Ç, hareket türü
-        const h = K.match(/(?<!\S)\d{4}\s+(?:\S{4}\s+)?(?:\S{1,2}\s+)?(351|101|411|415)(?!\d)/)
-          || K.match(/(?<!\S)\d{4}\s+\S{4}\s+[GC6]\s+(\d{3})(?!\d)/);
-        if (h) oyVer(o.hareket, h[1]);
+        const h = K.match(/(?<!\S)(\d{4})\s+(?:\S{4}\s+)?(?:\S{1,2}\s+)?(351|101|411|415)(?!\d)/)
+          || K.match(/(?<!\S)(\d{4})\s+\S{4}\s+[GC6]\s+(\d{3})(?!\d)/);
+        if (h) { oyVer(o.uretimYeri, h[1]); oyVer(o.hareket, h[2]); }
       }
+    }
+    if (o.tur === "form") {
+      const eden = birimOku(satirlar, /ALEP EDEN BIR/), edilen = birimOku(satirlar, /ALEP EDILEN BIR/);
+      bu.edenIl.add(eden.il); bu.edenBirim.add(eden.birim); bu.edilenIl.add(edilen.il); bu.edilenBirim.add(edilen.birim);
     }
     bu.talep.delete(null);
     if (!bu.talep.size) for (const d of yedek) bu.talep.add(d);
@@ -184,20 +233,58 @@ function sayfaCoz(metinler) {
   return o;
 }
 
-/* sayfalar: her sayfanın OCR metinleri. {alanlar: {ad: {deger, sorun}}, notlar} döndürür. */
+/* Talep eden birimin adı; açıklama aynı adın kesilmemiş hâliyse o kullanılır. */
+function isimBul(birim, aciklama) {
+  const a = birinci(aciklama);
+  if (guvenli(aciklama) && [...birim.keys()].some(b => devamiMi(a, b))) return { deger: projeNokta(a), sorun: "" };
+  const k = karar(birim.size ? birim : aciklama);
+  return { ...k, deger: projeNokta(k.deger) };
+}
+/* İller veya ambarlar arası aktarımsa adı, değilse null. */
+function aktarimBul(form, belge, topla) {
+  const [edenIl, edilenIl] = ["edenIl", "edilenIl"].map(k => karar(topla(form, k)));
+  const [edenB, edilenB] = ["edenBirim", "edilenBirim"].map(k => yazimBirlestir(topla(form, k)));
+  const ad = (a, b, sorun = "") => ({ deger: `${a} ${b} Aktarım`, sorun });
+  if (edenIl.deger && edilenIl.deger && edenIl.deger !== edilenIl.deger)
+    return ad(ILLER[edilenIl.deger], ILLER[edenIl.deger], edilenIl.sorun || edenIl.sorun);
+  const yerler = new Set(belge.filter(s => guvenli(s.uretimYeri)).map(s => birinci(s.uretimYeri)));
+  if (yerler.size > 1) return { deger: "", sorun: "İller arası aktarım görünüyor ama iller okunamadı" };
+  const ambar = m => Object.keys(AMBARLAR).find(x => kat(birinci(m)).startsWith(x));
+  const eden = ambar(edenB), edilen = ambar(edilenB);
+  if (!eden || eden === edilen) return null;
+  return ad(edilen ? AMBARLAR[edilen] : basHarf(birinci(edilenB)), AMBARLAR[eden],
+    karar(edenB).sorun || karar(edilenB).sorun);
+}
+
+/* sayfalar: her sayfanın OCR metinleri. {alanlar: {ad: {deger, sorun}}, notlar} döndürür;
+   alanların sırası dosya adındaki sıradır. */
 function coz(sayfalar) {
   const hepsi = sayfalar.map(sayfaCoz), turden = t => hepsi.filter(s => s.tur === t);
   const topla = (l, k) => birlestir(...l.map(s => s[k]));
   const irs = turden("irsaliye"), form = turden("form"), belge = turden("belge");
-  const alan = Object.fromEntries(ALANLAR.map(a => [a, { deger: "", sorun: "" }]));
   const taninmayan = hepsi.flatMap((s, i) => s.tur || s.bos ? [] : [i + 1]);
-
-  const seri = seriBul(topla(hepsi, "irsaliye"));
-  const irsAna = seriUygula(topla(irs, "irsaliye"), seri), irsYan = seriUygula(topla(belge, "irsaliye"), seri);
-  if (irs.length || irsYan.size) alan["İrsaliye No"] = ikili(irsAna, irsYan);
-  else if (taninmayan.length) alan["İrsaliye No"].sorun = `Sayfa ${taninmayan.join(", ")} tanınamadı. İrsaliye yoksa boş bırak`;
-
+  const notlar = taninmayan.length ? `Sayfa ${taninmayan.join(", ")} ek sayfa sayıldı, ada katılmadı.` : "";
   const sapNo = topla(irs, "sapNo");
+
+  // ---- Tutanak ----
+  const tutanakNo = topla(belge, "tutanakNo"), tutanak = turden("tutanak");
+  if (!form.length && !irs.length && (tutanak.length || tutanakNo.size)) {
+    const alan = { "Tutanak no": ikili(tutanakNo, topla(tutanak, "tutanakNo")) };
+    // Aynı belge iki kez taranmışsa da her sayfa ayrı yazılır.
+    belge.forEach((s, i) => alan[`${i + 1}. belge no`] = karar(s.belgeNo));
+    if (!belge.length) alan["1. belge no"] = { deger: "", sorun: "Giriş/çıkış belgesi bulunamadı" };
+    alan["Proje adı"] = karar(yazimBirlestir(topla(belge, "aciklama")));
+    return { alanlar: alan, notlar };
+  }
+
+  let irsaliye = { deger: "", sorun: "" };
+  let seri = seriBul(topla(hepsi, "irsaliye"));
+  // Kendi evrakımızda (sipariş formu veya SAP belge no varsa) seri AAA'dır; A'ya benzeyen harfler düzeltilir.
+  if ((form.length || sapNo.size) && /^(?=.*A)[ARZMH4]{3}$/.test(seri)) seri = "AAA";
+  const irsAna = seriUygula(topla(irs, "irsaliye"), seri), irsYan = seriUygula(topla(belge, "irsaliye"), seri);
+  if (irs.length || irsYan.size) irsaliye = ikili(irsAna, irsYan);
+  else if (taninmayan.length) irsaliye.sorun = `Sayfa ${taninmayan.join(", ")} tanınamadı. İrsaliye yoksa boş bırak`;
+
   const kume = { "351": [], "101": [], diger: [], q: [] };
   for (const s of belge) {
     let no = karar(s.belgeNo);
@@ -216,29 +303,43 @@ function coz(sayfalar) {
   }
   const tek = l => l.length < 2 ? l[0] : { deger: l[0].deger, sorun: "Birden fazla belge var: " + l.map(x => x.deger || "?").join(", ") };
   const cok = l => ({ deger: l.map(x => x.deger).join("-"), sorun: l.map(x => x.sorun).filter(Boolean).join("; ") });
-  for (const k of ["351", "101"]) {
-    if (kume[k].length) alan[k + " belge no"] = tek(kume[k]);
-    else if (irs.length) alan[k + " belge no"].sorun = "Bu sayfa bulunamadı. Evrakta yoksa boş bırak";
+  // Q kaldırma belgesinin açıklaması farklı oluyor ("Q KALDIRMA"), isme katılmaz.
+  const aciklama = yazimBirlestir(topla(belge.filter(s => !["411", "415"].includes(birinci(s.hareket))), "aciklama"));
+
+  // ---- Yeni gelen malzeme: firmanın irsaliyesi + 101 ----
+  // İrsaliye sayfası okunamayacak kadar solgunsa 101'deki başka firmaya ait seri yeter.
+  const firmaIrs = irs.length || (irsYan.size && seri && seri !== "AAA");
+  if (firmaIrs && !form.length && !kume["351"].length && !sapNo.size && kume["101"].length) {
+    const f = karar(aciklama), sirket = topla(hepsi, "sirket"), yer = birinci(topla(belge, "uretimYeri")).slice(0, 2);
+    const g = karar(sirket.size === 1 ? sirket : new Map([[{ 70: "AKSA", 71: "EDAŞ" }[yer] || "", 2]]));
+    if (!g.deger) g.sorun = "Aksa mı Çoruh mu okunamadı";
+    return { notlar: irs.length ? notlar : "", alanlar: {
+      "Firma": { ...f, deger: firmaKisalt(f.deger) }, "İrsaliye No": irsaliye, "101 belge no": cok(kume["101"]),
+      ...(kume.q.length ? { "411/415 belge no": cok(kume.q) } : {}),
+      "Gelen": { deger: g.deger && g.deger + " GELEN", sorun: g.sorun },
+      ...(kume.q.length ? { "Ek": { deger: Q_EKI, sorun: "" } } : {}),
+    } };
   }
+
+  // ---- Çıkış ve aktarım ----
+  const alan = { "İrsaliye No": irsaliye };
+  // Fiş no alanına bazen talep no yerine başka şey yazılıyor; formdaki numara esastır.
+  alan["Talep No"] = ikili(topla(form, "talep"), topla(belge, "talep"), true);
+  alan["Talep No"].sorun ||= karisikMi(form, "talep");
+  for (const k of ["351", "101"])
+    alan[k + " belge no"] = kume[k].length ? tek(kume[k])
+      : { deger: "", sorun: irs.length ? "Bu sayfa bulunamadı. Evrakta yoksa boş bırak" : "" };
   const c = alan["351 belge no"];
+  if (!belge.length && !irs.length) c.sorun = "Giriş/çıkış belgesi bulunamadı";
   if (!c.sorun && c.deger && guvenli(sapNo) && birinci(sapNo) !== c.deger)
     c.sorun = `İrsaliyedeki SAP belge no farklı: ${birinci(sapNo)}`;
-  if (kume.diger.length) alan["Diğer belge no"] = cok(kume.diger);
   if (kume.q.length) alan["411/415 belge no"] = cok(kume.q);
-  if (!belge.length && !irs.length) alan["351 belge no"].sorun = "Giriş/çıkış belgesi bulunamadı";
-
-  // Fiş no alanına bazen talep no yerine başka şey yazılıyor; formdaki numara esastır.
-  const talepYan = birlestir(...belge.map(s => s.talep));
-  alan["Talep No"] = ikili(topla(form, "talep"), talepYan, true);
-  alan["Talep No"].sorun ||= karisikMi(form, "talep");
-
-  // Q kaldırma belgesinin açıklaması farklı olabilir; önce diğerlerine bakılır.
-  const qMu = s => ["411", "415"].includes(birinci(s.hareket));
-  const aAna = yazimBirlestir(topla(belge.filter(s => !qMu(s)), "aciklama"));
-  alan["Açıklama"] = karar(aAna.size ? aAna : yazimBirlestir(topla(belge, "aciklama")));
-  return { alanlar: alan, notlar: taninmayan.length ? `Sayfa ${taninmayan.join(", ")} tanınamadı, ada katılmadı.` : "" };
+  if (kume.diger.length) alan["Diğer belge no"] = cok(kume.diger);
+  alan["İsim"] = aktarimBul(form, belge, topla) || isimBul(yazimBirlestir(topla(form, "edenBirim")), aciklama);
+  if (kume.q.length) alan["Ek"] = { deger: Q_EKI, sorun: "" };
+  return { alanlar: alan, notlar };
 }
-const adYap = d => [...d, d[5] && Q_EKI].filter(Boolean).join("-") + ".pdf";
+const adYap = d => d.filter(Boolean).join("-") + ".pdf";
 
 const parcaUrl = id => {
   const b = Uint8Array.from(atob(document.getElementById(id).textContent), c => c.charCodeAt(0));
@@ -268,7 +369,7 @@ const TAM = [0, 0, 1, 1];
 // Numaraların bulunduğu bölgeler: [sol, üst, sağ, alt], sayfaya oranla.
 const BOLGE = {
   belge: [[0, .05, 1, .34]], form: [[0, .08, 1, .36]],
-  irsaliye: [[.55, .2, 1, .46], [0, .62, 1, .84]],
+  irsaliye: [[.55, .2, 1, .5], [0, .62, 1, .84]], tutanak: [[0, .05, 1, .24]],
 };
 async function ciz(sayfa, dpi, don, [x1, y1, x2, y2] = TAM, murekkepSil = false) {
   const scale = dpi / 72, rotation = (sayfa.rotate + don) % 360, v = sayfa.getViewport({ scale, rotation });
@@ -371,7 +472,7 @@ function duzelttir(kart, dosya, { sonuc, resimler }) {
     el("button", { type: "button", textContent: "Vazgeç", onclick: () => kartSil(kart) })));
   form.onsubmit = o => {
     o.preventDefault();
-    const d = girdiler.map((g, i) => i < 6 ? temizle(g.value).replace(/\s+/g, "") : aciklamaDuzenle(g.value));
+    const d = girdiler.map(g => kirp(g.value));
     if (!d.some(Boolean)) return girdiler[0].focus();
     tamamla(kart, dosya, d);
   };
