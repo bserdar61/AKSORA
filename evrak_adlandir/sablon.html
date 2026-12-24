@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- connect-src 'none': sayfa internete hiçbir şey gönderemez. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src blob:; img-src blob: data:; font-src data: blob:; style-src 'unsafe-inline'; connect-src 'none'">
+<title>Evrak Adlandır</title>
+<style>
+:root{--zemin:#f3f5f7;--kart:#fff;--yazi:#1c2630;--soluk:#5b6875;--cizgi:#ccd4dc;--ana:#0b5cab;--iyi:#1a7440;--dikkat:#a34700;--dikkat-zemin:#fff4e8}
+@media (prefers-color-scheme:dark){:root{--zemin:#12181e;--kart:#1c242c;--yazi:#e8edf2;--soluk:#a2afbb;--cizgi:#3a4651;--ana:#74b4f5;--iyi:#6fcf97;--dikkat:#ffb266;--dikkat-zemin:#33261a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--zemin);color:var(--yazi);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:28px 20px 60px}
+h1{font-size:24px;margin:0 0 16px}
+#alan{display:block;border:2px dashed var(--ana);border-radius:10px;background:var(--kart);padding:52px 20px;text-align:center;cursor:pointer}
+#alan strong{display:block;font-size:21px}
+#alan span{color:var(--soluk)}
+body.ustunde #alan{border-style:solid;outline:4px solid var(--ana)}
+#alan:focus-within{outline:3px solid var(--ana);outline-offset:3px}
+#dosya{position:absolute;opacity:0;width:1px;height:1px}
+#liste{list-style:none;margin:20px 0 0;padding:0;display:grid;gap:12px}
+#liste>li{background:var(--kart);border:1px solid var(--cizgi);border-radius:8px;padding:14px 16px;min-width:0}
+.eski{color:var(--soluk);font-size:14px;overflow-wrap:anywhere}
+.durum{font-weight:600;overflow-wrap:anywhere}
+.tamam .durum{color:var(--iyi)}
+.kontrol .durum,.hata .durum{color:var(--dikkat)}
+.yeni{font-weight:600;overflow-wrap:anywhere;margin:2px 0 8px}
+button{font:inherit;padding:7px 16px;border-radius:6px;border:1px solid var(--ana);background:transparent;color:var(--ana);cursor:pointer}
+button.ana{background:var(--ana);color:var(--kart)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--ana);outline-offset:2px}
+.duzelt{display:grid;grid-template-columns:300px minmax(0,1fr);gap:18px;margin-top:12px}
+.duzelt form{display:grid;gap:10px;align-content:start}
+.duzelt label{font-size:14px;display:grid;gap:3px}
+.duzelt input{font:inherit;width:100%;padding:7px 9px;border:1px solid var(--cizgi);border-radius:6px;background:var(--zemin);color:var(--yazi)}
+.supheli input{border:2px solid var(--dikkat);background:var(--dikkat-zemin)}
+.supheli small{color:var(--dikkat)}
+.sayfalar{max-height:560px;overflow:auto;border:1px solid var(--cizgi);border-radius:6px}
+.sayfalar img{display:block;width:100%;border-bottom:1px solid var(--cizgi)}
+@media(max-width:720px){.duzelt{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<h1>Evrak Adlandır</h1>
+<label id="alan"><input id="dosya" type="file" accept="application/pdf,.pdf" multiple>
+<strong>PDF'leri buraya sürükle</strong><span>veya seçmek için tıkla. Yeni adlı kopya İndirilenler klasörüne kaydedilir.</span></label>
+<ul id="liste" aria-live="polite"></ul>
+</main>
+<script>/*PDFJS*/</script>
+<script>/*TESSERACT*/</script>
+<script type="text/plain" id="pdf-isci">/*PDF_ISCI_B64*/</script>
+<script type="text/plain" id="ocr-isci">/*OCR_ISCI_B64*/</script>
+<script>
+"use strict";
+// Bu dosyayı değiştirince olustur.sh çalıştır; EVRAK_ADLANDIR.html ondan üretilir.
+const ALANLAR = {
+  "İrsaliye No": /\b[A-Z]{3}20\d{11}\b/g,
+  "Talep No": /\b493\d{7}\b/g,
+  "SAP çıkış belgesi": /\b490\d{7}\b/g,
+  "SAP giriş belgesi": /\b50\d{8}\b/g,
+  "Açıklama": null,
+};
+const ETIKET = /(alep|elge|rsaliye)\s*no/i;
+const ACIKLAMA = /^[^\p{L}\d]*A[çc][ıi]klama[^\p{L}\d]+(.+)$/iu;
+
+function temizle(m) {
+  return m.replace(/[\\/:*?"<>|\x00-\x1f]+/g, " ").trim();
+}
+function aciklamaDuzenle(m) {
+  return temizle(m).replace(/^(\d{2}(?:\.[\p{L}\d_]+)+)\s+/u, "$1.")
+    .replace(/\s+/g, "_").replace(/^[._]+|[._]+$/g, "");
+}
+/* OCR, irsaliye serisinin harflerini (AAA) bazen AAR gibi okuyor. Her harf için
+   okumaların yarısından fazlası aynıysa o harf esas alınır; rakamlara dokunulmaz. */
+function seriDuzelt(m) {
+  const hepsi = [...m].flatMap(([d, n]) => Array(n).fill(d));
+  let seri = "";
+  for (let i = 0; i < 3; i++) {
+    const harf = hepsi.map(d => d[i]).find((h, _, t) => t.filter(x => x === h).length * 2 > t.length);
+    if (!harf) return m;
+    seri += harf;
+  }
+  const y = new Map();
+  for (const d of hepsi) y.set(seri + d.slice(3), (y.get(seri + d.slice(3)) || 0) + 1);
+  return y;
+}
+/* Her alan için {deger, sorun} döndürür. Aykırı okuma varsa değer ancak en az 3 kez
+   ve aykırıların toplamının en az 3 katı okunduysa kabul edilir. */
+function coz(metinler) {
+  const say = Object.fromEntries(Object.keys(ALANLAR).map(a => [a, new Map()]));
+  const ekle = (a, d) => d && say[a].set(d, (say[a].get(d) || 0) + 1);
+  for (const satir of metinler.join("\n").split(/\r?\n/)) {
+    if (ETIKET.test(satir))
+      for (const [a, desen] of Object.entries(ALANLAR))
+        if (desen) for (const d of satir.match(desen) || []) ekle(a, d);
+    const e = satir.match(ACIKLAMA);
+    if (e) ekle("Açıklama", aciklamaDuzenle(e[1]));
+  }
+  say["İrsaliye No"] = seriDuzelt(say["İrsaliye No"]);
+  const sonuc = {};
+  for (const [a, m] of Object.entries(say)) {
+    const s = [...m].sort((x, y) => y[1] - x[1]);
+    const ilk = s[0]?.[1] || 0, aykiri = s.slice(1).reduce((t, x) => t + x[1], 0);
+    let sorun = "";
+    if (!s.length) sorun = "Okunamadı";
+    else if (aykiri && (ilk < 3 || ilk < 3 * aykiri)) sorun = "Farklı okundu: " + s.map(x => x[0]).join(", ");
+    else if (ilk < 2) sorun = "Yalnızca bir kez okundu, kontrol et";
+    sonuc[a] = { deger: s.length ? s[0][0] : "", sorun };
+  }
+  return sonuc;
+}
+
+const parcaUrl = id => {
+  const b = Uint8Array.from(atob(document.getElementById(id).textContent), c => c.charCodeAt(0));
+  document.getElementById(id).remove();
+  return URL.createObjectURL(new Blob([b], { type: "text/javascript" }));
+};
+pdfjsLib.GlobalWorkerOptions.workerPort = new Worker(parcaUrl("pdf-isci"));
+let motor;
+function motorAl() {
+  if (motor) return motor;
+  const sinir = new Promise((_, ret) => setTimeout(ret, 60000, new Error("Okuma motoru başlamadı. Sayfayı güncel Edge veya Chrome ile aç.")));
+  return motor = Promise.race([sinir, (async () => {
+    const yol = parcaUrl("ocr-isci"), havuz = Tesseract.createScheduler();
+    const adet = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
+    await Promise.all(Array.from({ length: adet }, async () => {
+      const w = await Tesseract.createWorker("tur", 1, {
+        workerPath: yol, workerBlobURL: false, langPath: "https://gomulu.invalid", cacheMethod: "none",
+      });
+      await w.setParameters({ tessedit_pageseg_mode: "4" });
+      havuz.addWorker(w);
+    }));
+    return havuz;
+  })()]);
+}
+
+async function ciz(sayfa, dpi, ters) {
+  const v = sayfa.getViewport({ scale: dpi / 72, rotation: (sayfa.rotate + (ters ? 180 : 0)) % 360 });
+  const t = document.createElement("canvas");
+  t.width = Math.round(v.width); t.height = Math.round(v.height);
+  // "print": pencere simge durumundayken de çizim durmaz.
+  await sayfa.render({ canvasContext: t.getContext("2d"), viewport: v, intent: "print" }).promise;
+  return t;
+}
+const blobYap = (t, tur) => new Promise(r => t.toBlob(r, tur, 0.8));
+
+async function pdfOku(dosya, bildir) {
+  const havuz = await motorAl();
+  const pdf = await pdfjsLib.getDocument({ data: await dosya.arrayBuffer(), isEvalSupported: false }).promise;
+  try {
+    const sayfalar = [];
+    for (let i = 1; i <= pdf.numPages; i++) sayfalar.push({ s: await pdf.getPage(i), ters: false, metin: [] });
+    let biten = 0;
+    const oku = async (p, dpi, ters) => {
+      const t = await ciz(p.s, dpi, ters), b = await blobYap(t, "image/png");
+      t.width = t.height = 0;
+      const { data } = await havuz.addJob("recognize", b, { rotateAuto: true });
+      bildir(++biten);
+      return data.text;
+    };
+    const tanidik = m => m.some(x => x.split("\n").some(s => ETIKET.test(s) || ACIKLAMA.test(s)));
+    await Promise.all(sayfalar.map(async p => {
+      p.metin = await Promise.all([200, 300].map(d => oku(p, d, false)));
+      if (!tanidik(p.metin)) {            // sayfa baş aşağı taranmış olabilir
+        const m = await Promise.all([200, 300].map(d => oku(p, d, true)));
+        if (tanidik(m)) { p.metin = m; p.ters = true; }
+      }
+    }));
+    const hepsi = () => coz(sayfalar.flatMap(p => p.metin));
+    let sonuc = hepsi();
+    if (Object.values(sonuc).some(x => x.sorun)) {   // bir kez daha, başka çözünürlükte
+      await Promise.all(sayfalar.map(async p => p.metin.push(await oku(p, 250, p.ters))));
+      sonuc = hepsi();
+    }
+    const resimler = [];
+    if (Object.values(sonuc).some(x => x.sorun))
+      for (const p of sayfalar) {
+        const t = await ciz(p.s, 130, p.ters);
+        resimler.push(URL.createObjectURL(await blobYap(t, "image/jpeg")));
+        t.width = t.height = 0;
+      }
+    return { sonuc, resimler };
+  } finally { pdf.destroy(); }
+}
+
+function el(tur, ozellik = {}, ...cocuk) {
+  const e = Object.assign(document.createElement(tur), ozellik);
+  e.append(...cocuk);
+  return e;
+}
+function indir(dosya, ad) {
+  const url = URL.createObjectURL(dosya), a = el("a", { href: url, download: ad });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+function tamamla(kart, dosya, degerler) {
+  const ad = degerler.join("-") + ".pdf";
+  kart.className = "tamam";
+  kart.querySelectorAll("img").forEach(r => URL.revokeObjectURL(r.src));
+  kart.replaceChildren(
+    el("div", { className: "eski", textContent: dosya.name }),
+    el("div", { className: "durum", textContent: "Kaydedildi" }),
+    el("div", { className: "yeni", textContent: ad }),
+    el("button", { type: "button", textContent: "Tekrar indir", onclick: () => indir(dosya, ad) }));
+  indir(dosya, ad);
+}
+function duzelttir(kart, dosya, { sonuc, resimler }) {
+  kart.className = "kontrol";
+  const girdiler = [], form = el("form");
+  for (const [a, { deger, sorun }] of Object.entries(sonuc)) {
+    const g = el("input", { value: deger, required: true, autocomplete: "off", spellcheck: false });
+    girdiler.push(g);
+    form.append(el("label", { className: sorun ? "supheli" : "" }, a, g, ...(sorun ? [el("small", { textContent: sorun })] : [])));
+  }
+  form.append(el("button", { className: "ana", textContent: "Bu adla kaydet" }));
+  form.onsubmit = o => {
+    o.preventDefault();
+    const d = girdiler.map((g, i) => i < 4 ? temizle(g.value).replace(/\s+/g, "") : aciklamaDuzenle(g.value));
+    const bos = d.findIndex(x => !x);
+    if (bos >= 0) return girdiler[bos].focus();
+    tamamla(kart, dosya, d);
+  };
+  kart.replaceChildren(
+    el("div", { className: "eski", textContent: dosya.name }),
+    el("div", { className: "durum", textContent: "Emin olamadım. İşaretli alanları sayfaya bakıp düzelt." }),
+    el("div", { className: "duzelt" }, form, el("div", { className: "sayfalar", tabIndex: 0 },
+      ...resimler.map((src, i) => el("img", { src, alt: `Sayfa ${i + 1}` })))));
+}
+
+let sira = Promise.resolve();
+function ekle(dosyalar) {
+  for (const dosya of dosyalar) {
+    const durum = el("div", { className: "durum", textContent: "Sırada" });
+    const kart = el("li", {}, el("div", { className: "eski", textContent: dosya.name }), durum);
+    document.getElementById("liste").prepend(kart);
+    sira = sira.then(async () => {
+      try {
+        if (!/\.pdf$/i.test(dosya.name)) throw new Error("Bu dosya PDF değil.");
+        durum.textContent = "Okunuyor…";
+        const s = await pdfOku(dosya, n => durum.textContent = `Okunuyor… (${n} okuma bitti)`);
+        const alanlar = Object.values(s.sonuc);
+        if (alanlar.some(x => x.sorun)) duzelttir(kart, dosya, s);
+        else tamamla(kart, dosya, alanlar.map(x => x.deger));
+      } catch (h) {
+        console.error(h);
+        kart.className = "hata";
+        durum.textContent = "Açılamadı: " + ({ InvalidPDFException: "PDF bozuk.", PasswordException: "PDF şifreli." }[h?.name] || h?.message || h);
+      }
+    });
+  }
+}
+const secici = document.getElementById("dosya");
+secici.onchange = () => { ekle([...secici.files]); secici.value = ""; };
+let derin = 0;
+addEventListener("dragenter", o => { o.preventDefault(); derin++; document.body.classList.add("ustunde"); });
+addEventListener("dragleave", () => { if (--derin <= 0) { derin = 0; document.body.classList.remove("ustunde"); } });
+addEventListener("dragover", o => o.preventDefault());
+addEventListener("drop", o => { o.preventDefault(); derin = 0; document.body.classList.remove("ustunde"); ekle([...o.dataTransfer.files]); });
+</script>
+</body>
+</html>
