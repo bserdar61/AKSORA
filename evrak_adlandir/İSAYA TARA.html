@@ -7,13 +7,23 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src blob:; img-src blob: data:; font-src data: blob:; style-src 'unsafe-inline'; connect-src 'none'">
 <title>İSAYA TARA</title>
 <style>
-:root{--zemin:#f3f5f7;--kart:#fff;--yazi:#1c2630;--soluk:#5b6875;--cizgi:#ccd4dc;--ana:#0b5cab;--iyi:#1a7440;--dikkat:#a34700;--dikkat-zemin:#fff4e8}
-@media (prefers-color-scheme:dark){:root{--zemin:#12181e;--kart:#1c242c;--yazi:#e8edf2;--soluk:#a2afbb;--cizgi:#3a4651;--ana:#74b4f5;--iyi:#6fcf97;--dikkat:#ffb266;--dikkat-zemin:#33261a}}
+:root{color-scheme:light;--zemin:#f3f5f7;--kart:#fff;--yazi:#1c2630;--ana:#0b5cab;--ana-yazi:#fff;--iyi:#1a7440;--dikkat:#a34700;
+--soluk:color-mix(in srgb,var(--yazi) 72%,var(--kart));--cizgi:color-mix(in srgb,var(--yazi) 24%,var(--kart));--dikkat-zemin:color-mix(in srgb,var(--dikkat) 12%,var(--kart))}
+:root[data-ton=koyu]{color-scheme:dark;--zemin:#12181e;--kart:#1c242c;--yazi:#e8edf2;--ana:#74b4f5;--ana-yazi:#12181e;--iyi:#6fcf97;--dikkat:#ffb266}
 *{box-sizing:border-box}
 body{margin:0;background:var(--zemin);color:var(--yazi);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
 main{max-width:1000px;margin:0 auto;padding:28px 20px 60px}
-header{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:42px;margin-bottom:16px}
-h1{font-size:24px;margin:0}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px;min-height:42px;margin-bottom:16px}
+h1{font-size:24px;margin:0 auto 0 0}
+.tema{display:flex;border:1px solid var(--cizgi);border-radius:6px;background:var(--kart);padding:0;margin:0}
+.tema label{position:relative;padding:7px 14px;border-radius:5px;cursor:pointer}
+.tema input{position:absolute;opacity:0}
+.tema label:has(:checked){background:var(--ana);color:var(--ana-yazi)}
+.tema label:has(:focus-visible){outline:3px solid var(--ana);outline-offset:2px}
+#renkler{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;background:var(--kart);border:1px solid var(--cizgi);border-radius:8px;padding:12px 16px;margin-bottom:16px}
+#renkler label{display:flex;align-items:center;gap:8px}
+#renkler input{width:44px;height:32px;padding:2px;border:1px solid var(--cizgi);border-radius:6px;background:none;cursor:pointer}
+#renkler p{flex-basis:100%;margin:0;color:var(--dikkat);font-size:14px}
 [hidden]{display:none!important}
 .not{color:var(--dikkat);font-size:14px;margin:0 0 8px}
 .dugmeler{display:flex;gap:8px;flex-wrap:wrap}
@@ -31,7 +41,7 @@ body.ustunde #alan{border-style:solid;outline:4px solid var(--ana)}
 .kontrol .durum,.hata .durum{color:var(--dikkat)}
 .yeni{font-weight:600;overflow-wrap:anywhere;margin:2px 0 8px}
 button{font:inherit;padding:7px 16px;border-radius:6px;border:1px solid var(--ana);background:transparent;color:var(--ana);cursor:pointer}
-button.ana{background:var(--ana);color:var(--kart)}
+button.ana{background:var(--ana);color:var(--ana-yazi)}
 button:focus-visible,input:focus-visible{outline:3px solid var(--ana);outline-offset:2px}
 .duzelt{display:grid;grid-template-columns:300px minmax(0,1fr);gap:18px;margin-top:12px}
 .duzelt form{display:grid;gap:10px;align-content:start}
@@ -43,10 +53,47 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--ana);outline-of
 .sayfalar img{display:block;width:100%;border-bottom:1px solid var(--cizgi)}
 @media(max-width:720px){.duzelt{grid-template-columns:1fr}}
 </style>
+<script>
+"use strict";
+// Tema, sayfa çizilmeden önce uygulanır ki açılışta renk atlaması olmasın.
+const Tema = (() => {
+  const ILK = { zemin: "#e8f0ec", kart: "#ffffff", yazi: "#17322a", ana: "#0f6b4f" }, kok = document.documentElement;
+  let kayit = {};
+  try { kayit = JSON.parse(localStorage.getItem("isaya-tara-tema")) || {}; } catch {}
+  const durum = { secim: kayit.secim || (matchMedia("(prefers-color-scheme:dark)").matches ? "koyu" : "acik"), renk: { ...ILK, ...kayit.renk } };
+  const isik = r => [1, 3, 5].map(i => parseInt(r.slice(i, i + 2), 16) / 255)
+    .map(x => x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4).reduce((t, x, i) => t + x * [.2126, .7152, .0722][i], 0);
+  const karsitlik = (a, b) => { const [x, y] = [isik(a), isik(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+  function uygula() {
+    const ozel = durum.secim === "ozel", { renk } = durum;
+    // Yeşil ve turuncu durum yazıları kutu rengine göre seçilir.
+    kok.dataset.ton = (ozel ? isik(renk.kart) < .18 : durum.secim === "koyu") ? "koyu" : "acik";
+    for (const k in ILK) ozel ? kok.style.setProperty("--" + k, renk[k]) : kok.style.removeProperty("--" + k);
+    ozel ? kok.style.setProperty("--ana-yazi", isik(renk.ana) > .18 ? "#000" : "#fff") : kok.style.removeProperty("--ana-yazi");
+  }
+  function kaydet() {
+    uygula();
+    try { localStorage.setItem("isaya-tara-tema", JSON.stringify(durum)); } catch {}
+  }
+  uygula();
+  return { ILK, durum, kaydet, karsitlik };
+})();
+</script>
 </head>
 <body>
 <main>
-<header><h1>İSAYA TARA</h1><button type="button" id="temizle" hidden>Geçmişi temizle</button></header>
+<header><h1>İSAYA TARA</h1><button type="button" id="temizle" hidden>Geçmişi temizle</button>
+<div class="tema" role="radiogroup" aria-label="Tema">
+<label><input type="radio" name="tema" value="acik">Açık</label>
+<label><input type="radio" name="tema" value="koyu">Koyu</label>
+<label><input type="radio" name="tema" value="ozel">Özel</label></div></header>
+<div id="renkler" hidden>
+<label><input type="color" data-renk="zemin">Arka plan</label>
+<label><input type="color" data-renk="kart">Kutu</label>
+<label><input type="color" data-renk="yazi">Yazı</label>
+<label><input type="color" data-renk="ana">Düğme ve çerçeve</label>
+<button type="button" id="sifirla">Renkleri sıfırla</button>
+<p id="okunmaz" role="status" hidden></p></div>
 <label id="alan"><input id="dosya" type="file" accept="application/pdf,.pdf" multiple>
 <strong>PDF'leri buraya sürükle</strong><span>veya seçmek için tıkla. Yeni adlı kopya İndirilenler klasörüne kaydedilir.</span></label>
 <ul id="liste" aria-live="polite"></ul>
@@ -82,14 +129,14 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--ana);outline-of
 "use strict";
 // Bu dosyayı değiştirince olustur.sh çalıştır; İSAYA TARA.html ondan üretilir.
 /* Evrak türüne göre ad:
-   Çıkış        irsaliye - talep - 351 - 101 - (411/415) - talep eden birim - (Q Kaldırma)
-   Aktarım      aynı sıra, isim yerine "<talep edilen> <talep eden> Aktarım" (iller veya ambarlar)
-   Yeni gelen   firma - irsaliye - 101 - AKSA GELEN / EDAŞ GELEN
+   Çıkış        irsaliye - talep - 351 - 101 - (411/415) - talep eden birim - (Q KALDIRMA)
+   Aktarım      aynı sıra, isim yerine "<talep edilen> <talep eden> AKTARIM" (iller veya ambarlar)
+   Yeni gelen   firma - irsaliye - 101 - AKSA ARTVİN / EDAŞ ARTVİN
    Tutanak      tutanak no - sayfa sırasıyla belge no'lar - proje adı
-   Evrakta bulunmayan parça atlanır. */
-const Q_EKI = "Q Kaldırma";
-const ILLER = { ARTVIN: "Artvin", RIZE: "Rize", TRABZON: "Trabzon", GIRESUN: "Giresun", GUMUSHANE: "Gümüşhane" };
-const AMBARLAR = { YATIRIM: "Yatırım", ISLETME: "İşletme", "PLANLI BAKIM": "Planlı Bakım" };
+   Evrakta bulunmayan parça atlanır; ad tümüyle büyük harftir. */
+const Q_EKI = "Q KALDIRMA";
+const ILLER = { ARTVIN: "ARTVİN", RIZE: "RİZE", TRABZON: "TRABZON", GIRESUN: "GİRESUN", GUMUSHANE: "GÜMÜŞHANE" };
+const AMBARLAR = { YATIRIM: "YATIRIM", ISLETME: "İŞLETME", "PLANLI BAKIM": "PLANLI BAKIM" };
 
 const kat = m => m.toLocaleUpperCase("tr").replace(/[İŞĞÜÖÇÂÎ]/g, h => "ISGUOCAI"["İŞĞÜÖÇÂÎ".indexOf(h)]);
 const TURLER = {
@@ -113,11 +160,11 @@ const projeDuzelt = m => m.replace(/^\d{2}(\.[\p{L}\d]+)+/u, k => k.split(".")
   .map(x => /^[\dOo]+$/.test(x) ? x.replace(/O/gi, "0") : x.replace(/0(?=\p{L})|(?<=\p{L})0/gu, "O")).join("."));
 /* "26.GR.02 ENGİNDERE" -> "26.GR.02.ENGİNDERE" */
 const projeNokta = m => m.replace(/^(\d{2}(?:\.[\p{L}\d]+)+) /u, "$1.");
-const basHarf = m => m.toLocaleLowerCase("tr").replace(/(^|[\s.-])(\p{L})/gu, (_, a, h) => a + h.toLocaleUpperCase("tr"));
-/* Firma unvanının ilk iki kelimesi: "ALKAN AYAKKABI VE DERI MA" -> "Alkan Ayakkabı" */
+const buyuk = m => m.toLocaleUpperCase("tr");
+/* Firma unvanının ilk iki kelimesi: "ALKAN AYAKKABI VE DERI MA" -> "ALKAN AYAKKABI" */
 function firmaKisalt(m) {
   const k = m.split(" "), dur = k.findIndex((x, i) => i && /^(VE|SAN|TIC|LTD|STI|A\.?S|INS)\b/.test(kat(x)));
-  return basHarf(k.slice(0, Math.min(2, dur < 0 ? 2 : dur)).join(" "));
+  return buyuk(k.slice(0, Math.min(2, dur < 0 ? 2 : dur)).join(" "));
 }
 // OCR'ın rakam yerine koyduğu harfler. En az 8 gerçek rakam yoksa numara sayılmaz.
 const RK = "[\\dOoQDIl|SBZ]";
@@ -267,7 +314,7 @@ function isimBul(birim, aciklama) {
 function aktarimBul(form, belge, topla) {
   const [edenIl, edilenIl] = ["edenIl", "edilenIl"].map(k => karar(topla(form, k)));
   const [edenB, edilenB] = ["edenBirim", "edilenBirim"].map(k => yazimBirlestir(topla(form, k)));
-  const ad = (a, b, sorun = "") => ({ deger: `${a} ${b} Aktarım`, sorun });
+  const ad = (a, b, sorun = "") => ({ deger: `${a} ${b} AKTARIM`, sorun });
   if (edenIl.deger && edilenIl.deger && edenIl.deger !== edilenIl.deger)
     return ad(ILLER[edilenIl.deger], ILLER[edenIl.deger], edilenIl.sorun || edenIl.sorun);
   const yerler = new Set(belge.filter(s => guvenli(s.uretimYeri)).map(s => birinci(s.uretimYeri)));
@@ -275,7 +322,7 @@ function aktarimBul(form, belge, topla) {
   const ambar = m => Object.keys(AMBARLAR).find(x => kat(birinci(m)).startsWith(x));
   const eden = ambar(edenB), edilen = ambar(edilenB);
   if (!eden || eden === edilen) return null;
-  return ad(edilen ? AMBARLAR[edilen] : basHarf(birinci(edilenB)), AMBARLAR[eden],
+  return ad(edilen ? AMBARLAR[edilen] : birinci(edilenB), AMBARLAR[eden],
     karar(edenB).sorun || karar(edilenB).sorun);
 }
 
@@ -339,7 +386,7 @@ function coz(sayfalar) {
     return { notlar: irs.length ? notlar : "", alanlar: {
       "Firma": { ...f, deger: firmaKisalt(f.deger) }, "İrsaliye No": irsaliye, "101 belge no": cok(kume["101"]),
       ...(kume.q.length ? { "411/415 belge no": cok(kume.q) } : {}),
-      "Gelen": { deger: g.deger && g.deger + " GELEN", sorun: g.sorun },
+      "Şirket": { deger: g.deger && g.deger + " ARTVİN", sorun: g.sorun },
       ...(kume.q.length ? { "Ek": { deger: Q_EKI, sorun: "" } } : {}),
     } };
   }
@@ -362,7 +409,7 @@ function coz(sayfalar) {
   if (kume.q.length) alan["Ek"] = { deger: Q_EKI, sorun: "" };
   return { alanlar: alan, notlar };
 }
-const adYap = d => d.filter(Boolean).join("-") + ".pdf";
+const adYap = d => buyuk(d.filter(Boolean).join("-")) + ".pdf";
 
 const parcaUrl = id => {
   const b = Uint8Array.from(atob(document.getElementById(id).textContent), c => c.charCodeAt(0));
@@ -487,7 +534,7 @@ function duzelttir(kart, dosya, { sonuc, resimler }) {
   kart.className = "kontrol";
   const girdiler = [], form = el("form");
   for (const [a, { deger, sorun }] of Object.entries(sonuc.alanlar)) {
-    const g = el("input", { value: deger, autocomplete: "off", spellcheck: false });
+    const g = el("input", { value: buyuk(deger), autocomplete: "off", spellcheck: false });
     girdiler.push(g);
     form.append(el("label", { className: sorun ? "supheli" : "" }, a, g, ...(sorun ? [el("small", { textContent: sorun })] : [])));
   }
@@ -539,6 +586,23 @@ function ekle(dosyalar) {
     });
   }
 }
+const temaDugme = [...document.querySelectorAll("[name=tema]")], renkGirdi = [...document.querySelectorAll("[data-renk]")];
+function temaGoster() {
+  const { secim, renk } = Tema.durum, k = Tema.karsitlik;
+  temaDugme.forEach(d => d.checked = d.value === secim);
+  renkGirdi.forEach(g => g.value = renk[g.dataset.renk]);
+  document.getElementById("renkler").hidden = secim !== "ozel";
+  const uyari = document.getElementById("okunmaz");
+  uyari.textContent = Math.min(k(renk.yazi, renk.kart), k(renk.yazi, renk.zemin)) < 4.5
+    ? "Yazı rengi arka plana veya kutuya çok yakın, okumak zor olabilir."
+    : k(renk.ana, renk.kart) < 3 ? "Düğme rengi kutuya çok yakın, düğmeler zor görünebilir." : "";
+  uyari.hidden = !uyari.textContent;
+}
+temaDugme.forEach(d => d.onchange = () => { Tema.durum.secim = d.value; Tema.kaydet(); temaGoster(); });
+renkGirdi.forEach(g => g.oninput = () => { Tema.durum.renk[g.dataset.renk] = g.value; Tema.kaydet(); temaGoster(); });
+document.getElementById("sifirla").onclick = () => { Tema.durum.renk = { ...Tema.ILK }; Tema.kaydet(); temaGoster(); };
+temaGoster();
+
 const secici = document.getElementById("dosya");
 secici.onchange = () => { ekle([...secici.files]); secici.value = ""; };
 let derin = 0;
