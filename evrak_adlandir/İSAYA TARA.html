@@ -60,7 +60,17 @@ background:linear-gradient(transparent 80%,color-mix(in srgb,var(--serit) 32%,tr
 #balon::after{right:auto;left:calc(50% - 7px);top:auto;bottom:-9px;border-width:0 2px 2px 0}
 }
 @media(min-width:900px) and (max-width:1250px){[data-foto] .duzelt{grid-template-columns:1fr}}
-@media(prefers-reduced-motion:reduce){#derin{transform:none}#govde{transform:perspective(620px) rotateY(-13deg) rotateX(9deg)}#sayac{transform:perspective(620px) rotateY(12deg) rotateX(9deg)}.okuyor .yay,.okuyor #tarama::before,.belir,.okuyor .nisan,.isabet .nisan,.isabet .kat.on .nisan,.isabet .kat.on .isa,#govde.kur .kat,.okuyor #huzme rect{animation:none!important}.okuyor #tarama::before{translate:0 -35%}}
+/* Hareket düğmesi kapalıyken. Windows'un animasyon ayarına bilerek bakılmaz: iş bilgisayarlarında çoğu kez kapalı, kullanıcı ise hareketi istiyor. */
+.sakin #derin{transform:none}
+.sakin #govde{transform:perspective(620px) rotateY(-13deg) rotateX(9deg)}
+.sakin #sayac{transform:perspective(620px) rotateY(12deg) rotateX(9deg)}
+.sakin *,.sakin ::before{animation:none!important}
+.sakin.okuyor #tarama::before{translate:0 -35%}
+/* 3D çizilemeyen bilgisayarda düz fotoğraf da salınır ve kaydedince öne atılır */
+#isa,#tarama{transform-origin:50% 100%;animation:salin 5s ease-in-out infinite alternate}
+#kisi.firla{transform-origin:50% 60%;animation:firla .9s ease-out}
+@keyframes salin{from{transform:perspective(900px) rotateY(-9deg) scale(1)}to{transform:perspective(900px) rotateY(9deg) scale(1.025)}}
+@keyframes firla{30%{scale:1.22}65%{scale:.97}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--zemin);color:var(--yazi);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
 main{max-width:1000px;margin:0 auto;padding:28px 20px 60px}
@@ -209,7 +219,8 @@ const Tema = (() => {
 <div id="ayar"><span>Kayıt yeri: <b id="yer">İndirilenler</b></span>
 <button type="button" id="izin-ver" class="ana" hidden>Klasöre izin ver</button>
 <button type="button" id="klasor-sec">Klasör seç</button><button type="button" id="klasor-birak" hidden>İndirilenler'e dön</button>
-<button type="button" id="hafiza-ac" aria-expanded="false">Hafıza</button></div>
+<button type="button" id="hafiza-ac" aria-expanded="false">Hafıza</button>
+<button type="button" id="hareket"></button></div>
 <div id="hafiza" hidden></div>
 <ul id="liste" aria-live="polite"></ul>
 </main>
@@ -916,11 +927,13 @@ const Sayac = (() => {
   };
 })();
 /* Fotoğrafı derinlik haritasıyla kabartıp WebGL'de çizer: duruşu ve yüzü aynı kalır, bakış açısı değişir.
-   Ekran kartı yoksa veya hareket azaltılmışsa null döner, düz fotoğraf kalır. */
+   Ekran kartı yoksa daha küçük ve seyrek çizer; WebGL hiç yoksa null döner, düz fotoğraf salınır. */
 async function ucBoyut(foto, derinlik) {
-  if (!derinlik || matchMedia("(prefers-reduced-motion:reduce)").matches) return null;
+  if (!derinlik) return null;
   const tuval = document.getElementById("uc"), kok = document.documentElement;
-  const gl = tuval.getContext("webgl", { alpha: true, antialias: true, failIfMajorPerformanceCaveat: true });
+  let gl = tuval.getContext("webgl", { alpha: true, antialias: true, failIfMajorPerformanceCaveat: true });
+  let kalite = 1.5, ara = 30;                                       // piksel yoğunluğu, kareler arası en az ms
+  if (!gl) { gl = tuval.getContext("webgl", { alpha: true, antialias: false }); kalite = .6; ara = 48; }
   if (!gl) return null;
   const harita = new Image();
   harita.src = derinlik;
@@ -964,7 +977,7 @@ void main(){
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS) || !gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS)) return null;
   gl.useProgram(prog);
   const U = Object.fromEntries(["d", "f", "renk", "isik", "tara", "guc", "kip", "aci", "ileri", "en", "pay", "geri", "kay"].map(a => [a, gl.getUniformLocation(prog, a)]));
-  const NX = 110, NY = 200, nokta = [], ucgen = [];
+  const NX = kalite < 1 ? 60 : 110, NY = kalite < 1 ? 110 : 200, nokta = [], ucgen = [];
   for (let y = 0; y <= NY; y++) for (let x = 0; x <= NX; x++) {
     nokta.push(x / NX, y / NY);
     if (x < NX && y < NY) { const a = y * (NX + 1) + x, b = a + NX + 1; ucgen.push(a, b, a + 1, a + 1, b, b + 1); }
@@ -998,15 +1011,17 @@ void main(){
 
   // Hareket: fareye bakış + hafif salınım; "ileri" yaylı olduğundan öne fırlayıp yerine oturur.
   const h = { x: 0, y: 0, ileri: -1.6, hiz: 0, tara: 0, hedef: 0 };
-  let fare = [0, 0], renk = {}, son = 0, ucus = 0;
+  let fare = [0, 0], renk = {}, son = 0, ucus = 0, agir = 0;
   const rgb = ad => { const c = document.createElement("canvas").getContext("2d"); c.fillStyle = getComputedStyle(kok).getPropertyValue(ad).trim(); c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3).map(x => x / 255); };
   const renkAl = () => renk = { ana: rgb("--ana"), serit: rgb("--serit"), koyu: kok.dataset.ton === "koyu" };
   function ciz(an) {
     ucus = requestAnimationFrame(ciz);
-    if (an - son < 30) return;                                      // 30 kare/sn yeter, okumaya güç kalsın
+    if (an - son < ara) return;                                     // 30 kare/sn yeter, okumaya güç kalsın
+    // Kasmaya başlarsa çözünürlüğü kademe kademe düşür (sekme arkadayken geçen süre sayılmaz)
+    if (an - son < 1000 && (agir = Math.max(0, agir + (an - son > ara + 45 ? 1 : -1))) > 12 && kalite > .5) { kalite = Math.max(.5, kalite * .7); agir = 0; }
     const dt = Math.min(.05, (an - son) / 1000), t = an / 1000;
     son = an;
-    const oran = Math.min(devicePixelRatio, 1.5), g = Math.round(tuval.clientWidth * oran), y = Math.round(tuval.clientHeight * oran);
+    const oran = Math.min(devicePixelRatio, kalite), g = Math.round(tuval.clientWidth * oran), y = Math.round(tuval.clientHeight * oran);
     if (!g || !y) return;
     if (tuval.width !== g || tuval.height !== y) { tuval.width = g; tuval.height = y; }
     const yumusa = 1 - Math.exp(-dt * 6);
@@ -1033,10 +1048,14 @@ void main(){
     gl.uniform1f(U.guc, h.tara); gl.uniform1f(U.tara, .5 - .62 * Math.cos(t * 1.45));
     gl.drawElements(gl.TRIANGLES, ucgen.length, gl.UNSIGNED_SHORT, 0);
   }
-  tuval.addEventListener("webglcontextlost", () => { cancelAnimationFrame(ucus); kok.classList.remove("uc"); });
-  kok.classList.add("uc");
-  renkAl(); ucus = requestAnimationFrame(ciz);
+  tuval.addEventListener("webglcontextlost", () => { calis(false); });
+  const calis = evet => {
+    cancelAnimationFrame(ucus);
+    kok.classList.toggle("uc", evet);
+    if (evet) { renkAl(); ucus = requestAnimationFrame(ciz); }
+  };
   return {
+    calis,
     bak(x, y) { fare = [x, y]; },
     belir() { renkAl(); h.ileri = -1.6; h.hiz = 3; },
     firla(guc) { h.hiz += guc; },
@@ -1055,7 +1074,23 @@ const Isa = (() => {
   const oynat = (e, sinif) => { e.classList.remove(sinif); void e.getBoundingClientRect(); e.classList.add(sinif); };
   const BOSTA = "PDF'leri bırak, gerisi bende.";
   let kalan = 0, zaman, uc = null;
-  if (Tema.FOTO_VAR) ucBoyut(foto, "").then(u => uc = u, h => console.warn(h));
+  const HAREKET = "isaya-tara-hareket";
+  let hareketli = true;
+  try { hareketli = localStorage.getItem(HAREKET) !== "kapali"; } catch {}
+  const hareketUygula = () => {
+    kok.classList.toggle("sakin", !hareketli);
+    uc?.calis(hareketli);
+    const d = document.getElementById("hareket");
+    d.textContent = "Hareket: " + (hareketli ? "Açık" : "Kapalı");
+    d.setAttribute("aria-pressed", hareketli);
+  };
+  document.getElementById("hareket").onclick = () => {
+    hareketli = !hareketli;
+    try { localStorage.setItem(HAREKET, hareketli ? "acik" : "kapali"); } catch {}
+    hareketUygula();
+    if (hareketli) belir();
+  };
+  if (Tema.FOTO_VAR) ucBoyut(foto, "").then(u => { uc = u; hareketUygula(); }, h => console.warn(h));
   const soyle = (m, sure) => {
     clearTimeout(zaman);
     balon.textContent = m;
@@ -1067,15 +1102,15 @@ const Isa = (() => {
     soyle(!kalan && bekleyenler.size ? "Klasöre izin ver, kaydedeyim." : kalan > 1 ? `Okuyorum, ${kalan} evrak kaldı…` : kalan ? "Okuyorum…"
       : bekleyen ? `${bekleyen} evrakta sana ihtiyacım var.` : BOSTA);
   };
-  const belir = () => { uc?.belir(); oynat(kisi, "belir"); oynat(disk, "belir"); oynat(govde, "kur"); };
-  const isabet = m => { uc?.firla(5); oynat(logo, "isabet"); soyle(m, 3500); };
+  const belir = () => { uc?.belir(); kisi.classList.remove("firla"); oynat(kisi, "belir"); oynat(disk, "belir"); oynat(govde, "kur"); };
+  const isabet = m => { uc?.firla(5); oynat(kisi, "firla"); oynat(logo, "isabet"); soyle(m, 3500); };
   sahne.style.setProperty("--isa-maske", `url("${foto.src}")`);
   addEventListener("pointermove", o => {
     kok.style.setProperty("--fx", (o.clientX / innerWidth * 2 - 1).toFixed(3));
     kok.style.setProperty("--fy", (o.clientY / innerHeight * 2 - 1).toFixed(3));
     uc?.bak(o.clientX / innerWidth * 2 - 1, o.clientY / innerHeight * 2 - 1);
   }, { passive: true });
-  soyle(BOSTA); belir();
+  hareketUygula(); soyle(BOSTA); belir();
   return {
     belir, soyle, durumSoyle, isabet,
     yaklas: evet => uc?.yaklas(evet), renkAl: () => uc?.renkAl(),
