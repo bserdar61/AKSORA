@@ -10,6 +10,18 @@
 :root{color-scheme:light;--zemin:#f3f5f7;--kart:#fff;--yazi:#1c2630;--ana:#0b5cab;--ana-yazi:#fff;--iyi:#1a7440;--dikkat:#a34700;
 --soluk:color-mix(in srgb,var(--yazi) 72%,var(--kart));--cizgi:color-mix(in srgb,var(--yazi) 24%,var(--kart));--dikkat-zemin:color-mix(in srgb,var(--dikkat) 12%,var(--kart))}
 :root[data-ton=koyu]{color-scheme:dark;--zemin:#12181e;--kart:#1c242c;--yazi:#e8edf2;--ana:#74b4f5;--ana-yazi:#12181e;--iyi:#6fcf97;--dikkat:#ffb266}
+/* İsa: zemin fotoğraftaki duvarın grisi, renkler yelekten. Fotoğraf olduğu gibi gösterilir. */
+:root[data-tema=isa]{--zemin:#d9d7d1;--kart:#fbfbf9;--yazi:#141d31;--ana:#17498c}
+#isa{display:none}
+[data-tema=isa] #isa{display:block;object-fit:cover;object-position:50% 12%}
+[data-tema=isa] header{border-bottom:5px solid #17498c;box-shadow:0 4px 0 #3f9a45;padding-bottom:14px;margin-bottom:26px}
+@media(min-width:900px){
+[data-tema=isa] body{display:grid;grid-template-columns:minmax(0,1fr) clamp(320px,38vw,75vh)}
+[data-tema=isa] #isa{grid-column:2;grid-row:1;position:sticky;top:0;width:100%;height:100vh}
+[data-tema=isa] main{grid-column:1;grid-row:1;width:100%;padding-inline:36px}
+}
+@media(min-width:900px) and (max-width:1250px){[data-tema=isa] .duzelt{grid-template-columns:1fr}}
+@media(max-width:899px){[data-tema=isa] #isa{width:100%;height:300px;object-position:50% 14%}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--zemin);color:var(--yazi);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
 main{max-width:1000px;margin:0 auto;padding:28px 20px 60px}
@@ -58,14 +70,18 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--ana);outline-of
 // Tema, sayfa çizilmeden önce uygulanır ki açılışta renk atlaması olmasın.
 const Tema = (() => {
   const ILK = { zemin: "#e8f0ec", kart: "#ffffff", yazi: "#17322a", ana: "#0f6b4f" }, kok = document.documentElement;
+  const FOTO_VAR = false;      // olustur.sh fotoğrafla çalıştırılırsa true olur
   let kayit = {};
   try { kayit = JSON.parse(localStorage.getItem("isaya-tara-tema")) || {}; } catch {}
-  const durum = { secim: kayit.secim || (matchMedia("(prefers-color-scheme:dark)").matches ? "koyu" : "acik"), renk: { ...ILK, ...kayit.renk } };
+  // Fotoğraflı sürüm ilk açılışta İsa temasıyla gelir; sonraki seçim hatırlanır.
+  if (FOTO_VAR ? !kayit.isaGoruldu : kayit.secim === "isa") kayit.secim = FOTO_VAR ? "isa" : null;
+  const durum = { secim: kayit.secim || (matchMedia("(prefers-color-scheme:dark)").matches ? "koyu" : "acik"), renk: { ...ILK, ...kayit.renk }, isaGoruldu: FOTO_VAR };
   const isik = r => [1, 3, 5].map(i => parseInt(r.slice(i, i + 2), 16) / 255)
     .map(x => x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4).reduce((t, x, i) => t + x * [.2126, .7152, .0722][i], 0);
   const karsitlik = (a, b) => { const [x, y] = [isik(a), isik(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
   function uygula() {
     const ozel = durum.secim === "ozel", { renk } = durum;
+    kok.dataset.tema = durum.secim;
     // Yeşil ve turuncu durum yazıları kutu rengine göre seçilir.
     kok.dataset.ton = (ozel ? isik(renk.kart) < .18 : durum.secim === "koyu") ? "koyu" : "acik";
     for (const k in ILK) ozel ? kok.style.setProperty("--" + k, renk[k]) : kok.style.removeProperty("--" + k);
@@ -76,14 +92,16 @@ const Tema = (() => {
     try { localStorage.setItem("isaya-tara-tema", JSON.stringify(durum)); } catch {}
   }
   uygula();
-  return { ILK, durum, kaydet, karsitlik };
+  return { FOTO_VAR, ILK, durum, kaydet, karsitlik };
 })();
 </script>
 </head>
 <body>
+<img id="isa" alt="Baretli ve iş yelekli İsa, kollarını kavuşturmuş gülümsüyor" src="">
 <main>
 <header><h1>İSAYA TARA</h1><button type="button" id="temizle" hidden>Geçmişi temizle</button>
 <div class="tema" role="radiogroup" aria-label="Tema">
+<label id="isa-secenek"><input type="radio" name="tema" value="isa">İsa</label>
 <label><input type="radio" name="tema" value="acik">Açık</label>
 <label><input type="radio" name="tema" value="koyu">Koyu</label>
 <label><input type="radio" name="tema" value="ozel">Özel</label></div></header>
@@ -586,7 +604,8 @@ function ekle(dosyalar) {
     });
   }
 }
-const temaDugme = [...document.querySelectorAll("[name=tema]")], renkGirdi = [...document.querySelectorAll("[data-renk]")];
+const temaDugme = [...document.querySelectorAll("[name=tema]")].filter(d => Tema.FOTO_VAR || d.value !== "isa"), renkGirdi = [...document.querySelectorAll("[data-renk]")];
+if (!Tema.FOTO_VAR) document.querySelectorAll("#isa,#isa-secenek").forEach(e => e.remove());
 function temaGoster() {
   const { secim, renk } = Tema.durum, k = Tema.karsitlik;
   temaDugme.forEach(d => d.checked = d.value === secim);

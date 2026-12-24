@@ -1,15 +1,20 @@
 #!/bin/sh
+# Kullanım: olustur.sh [FOTOGRAF.jpg CIKTI.html]
+# Fotoğraf verilirse İsa teması da eklenir. Depo herkese açık: fotoğrafı ve o çıktıyı depoya koyma.
 # sablon.html ile OCR/PDF kütüphanelerini tek dosyada birleştirir: İSAYA TARA.html
 set -e
 burasi=$(cd "$(dirname "$0")" && pwd)
+foto=${1:+$(realpath "$1")}
+cikti=$(realpath -m "${2:-$burasi/İSAYA TARA.html}")
+[ -z "$foto" ] || [ -n "$2" ] || { echo "Fotoğraflı sürüm için çıktı yolu ver." >&2; exit 1; }
 gecici=$(mktemp -d); trap 'rm -rf "$gecici"' EXIT
 cd "$gecici"
 npm init -y >/dev/null
 npm i --ignore-scripts --no-audit --no-fund --loglevel=error tesseract.js@6.0.1 pdfjs-dist@3.11.174 >/dev/null
 curl -sSfL -o tur.traineddata https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/tur.traineddata
 echo "7393381111e1152420fc4092cb44eef4237580d21b92bf30d7d221aad192c6b7  tur.traineddata" | sha256sum -c -
-node - "$burasi" <<'JS'
-const fs = require("fs"), b = process.argv[2], m = "node_modules/";
+node - "$burasi" "$cikti" "$foto" <<'JS'
+const fs = require("fs"), [, , b, cikti, foto] = process.argv, m = "node_modules/";
 const oku = y => fs.readFileSync(m + y, "utf8");
 const dil = require("zlib").gzipSync(fs.readFileSync("tur.traineddata")).toString("base64");
 // Dil dosyası ve çekirdek, işçinin içine gömülür; fetch ağa çıkmaz:
@@ -23,7 +28,10 @@ const parca = {
   PDFJS: kod(oku("pdfjs-dist/build/pdf.min.js")), TESSERACT: kod(oku("tesseract.js/dist/tesseract.min.js")),
   PDF_ISCI_B64: b64(oku("pdfjs-dist/build/pdf.worker.min.js")), OCR_ISCI_B64: b64(isci),
 };
-const html = fs.readFileSync(b + "/sablon.html", "utf8").replace(/\/\*(PDFJS|TESSERACT|PDF_ISCI_B64|OCR_ISCI_B64)\*\//g, (_, k) => parca[k]);
-fs.writeFileSync(b + "/İSAYA TARA.html", html);
+const html = fs.readFileSync(b + "/sablon.html", "utf8")
+  .replace("/*FOTO_VAR*/false", String(!!foto))
+  .replace("/*FOTO*/", () => foto ? "data:image/jpeg;base64," + fs.readFileSync(foto).toString("base64") : "")
+  .replace(/\/\*(PDFJS|TESSERACT|PDF_ISCI_B64|OCR_ISCI_B64)\*\//g, (_, k) => parca[k]);
+fs.writeFileSync(cikti, html);
 JS
-ls -la "$burasi/İSAYA TARA.html"
+ls -la "$cikti"
