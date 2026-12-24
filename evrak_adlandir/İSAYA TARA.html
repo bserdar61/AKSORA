@@ -10,18 +10,45 @@
 :root{color-scheme:light;--zemin:#f3f5f7;--kart:#fff;--yazi:#1c2630;--ana:#0b5cab;--ana-yazi:#fff;--iyi:#1a7440;--dikkat:#a34700;
 --soluk:color-mix(in srgb,var(--yazi) 72%,var(--kart));--cizgi:color-mix(in srgb,var(--yazi) 24%,var(--kart));--dikkat-zemin:color-mix(in srgb,var(--dikkat) 12%,var(--kart))}
 :root[data-ton=koyu]{color-scheme:dark;--zemin:#12181e;--kart:#1c242c;--yazi:#e8edf2;--ana:#74b4f5;--ana-yazi:#12181e;--iyi:#6fcf97;--dikkat:#ffb266}
-/* İsa: zemin fotoğraftaki duvarın grisi, renkler yelekten. Fotoğraf olduğu gibi gösterilir. */
-:root[data-tema=isa]{--zemin:#d9d7d1;--kart:#fbfbf9;--yazi:#141d31;--ana:#17498c}
-#isa{display:none}
-[data-tema=isa] #isa{display:block;object-fit:cover;object-position:50% 12%}
-[data-tema=isa] header{border-bottom:5px solid #17498c;box-shadow:0 4px 0 #3f9a45;padding-bottom:14px;margin-bottom:26px}
+/* ---- İsa sahnesi: arkada halka, önde İsa, üstünde konuşma balonu ---- */
+:root{--serit:#3f9a45;--isik:drop-shadow(0 18px 22px rgb(20 30 50/.35))}
+:root[data-ton=koyu]{--serit:#58c468;
+--isik:drop-shadow(0 0 1px #e4f1ff) drop-shadow(0 0 3px color-mix(in srgb,var(--ana) 85%,#fff)) drop-shadow(0 0 26px color-mix(in srgb,var(--ana) 55%,transparent))}
+#sahne{display:none}
+[data-foto] #sahne{display:block;position:relative;overflow:hidden;height:270px;--b:250px;--h:240px}   /* --b kişi boyu, --h halka çapı */
+#derin{position:absolute;inset:0;transform-style:preserve-3d;transform:perspective(1100px) rotateY(calc(var(--fx,0)*9deg)) rotateX(calc(var(--fy,0)*-5deg));transition:transform .25s ease-out}
+.halka{position:absolute;left:50%;border-radius:50%;translate:-50% 0}
+#disk{width:calc(var(--h)*.88);height:calc(var(--h)*.88);bottom:calc(var(--b)*.54 - var(--h)*.44);transform:translateZ(-90px);
+background:radial-gradient(circle at 50% 38%,color-mix(in srgb,var(--ana) 62%,var(--kart)),color-mix(in srgb,var(--ana) 26%,var(--zemin)) 72%)}
+#yay{width:var(--h);height:var(--h);bottom:calc(var(--b)*.54 - var(--h)*.5);--k:calc(var(--h)*.022);
+background:conic-gradient(from 215deg,var(--ana) 0 32%,transparent 32% 36%,var(--serit) 36% 58%,transparent 58%);
+mask:radial-gradient(farthest-side,transparent calc(100% - var(--k)),#000 calc(100% - var(--k) + 1px))}
+#yay-3b{position:absolute;inset:0;transform:translateZ(-45px)}
+#kisi{position:absolute;left:50%;bottom:-2px;height:calc(var(--b)*1.02);translate:-50% 0;transform:translateZ(40px)}
+#isa{display:block;height:100%;width:auto;filter:var(--isik)}
+#tarama{position:absolute;inset:0;overflow:hidden;mask:var(--isa-maske) center/100% 100% no-repeat;opacity:0;transition:opacity .4s}
+#tarama::before{content:"";position:absolute;inset:0;translate:0 -100%;
+background:linear-gradient(transparent 80%,color-mix(in srgb,var(--serit) 32%,transparent) 97%,#e9ffe9 99%,transparent)}
+.okuyor #tarama{opacity:1}
+.okuyor #tarama::before{animation:tara 2.2s ease-in-out infinite alternate}
+.okuyor #yay{animation:don 3.5s linear infinite}
+@keyframes tara{to{translate:0 0}}
+@keyframes don{to{rotate:360deg}}
+#kisi.belir{animation:belir .9s cubic-bezier(.2,.8,.3,1)}
+#disk.belir{animation:yan 1.1s ease-out}
+@keyframes belir{from{opacity:0;transform:translateZ(-260px)}}
+@keyframes yan{from{opacity:0;scale:.55}}
+#balon{position:absolute;z-index:1;left:16px;top:22px;max-width:min(38%,230px);margin:0;padding:9px 15px;border-radius:14px;background:var(--kart);color:var(--yazi);border:2px solid var(--ana);font-weight:600;line-height:1.35}
+#balon::after{content:"";position:absolute;right:-9px;top:20px;width:14px;height:14px;background:inherit;border:solid var(--ana);border-width:2px 2px 0 0;rotate:45deg}
 @media(min-width:900px){
-[data-tema=isa] body{display:grid;grid-template-columns:minmax(0,1fr) clamp(320px,38vw,75vh)}
-[data-tema=isa] #isa{grid-column:2;grid-row:1;position:sticky;top:0;width:100%;height:100vh}
-[data-tema=isa] main{grid-column:1;grid-row:1;width:100%;padding-inline:36px}
+[data-foto] body{display:grid;grid-template-columns:minmax(0,1fr) clamp(330px,39vw,78vh)}
+[data-foto] main{grid-column:1;grid-row:1;width:100%;padding-inline:36px}
+[data-foto] #sahne{grid-column:2;grid-row:1;position:sticky;top:0;height:100vh;--b:min(82vh,44vw);--h:min(35vw,70vh)}
+#balon{left:50%;top:auto;bottom:calc(var(--b)*1.09);translate:-50% 0;max-width:86%;width:max-content;text-align:center;font-size:18px}
+#balon::after{right:auto;left:calc(50% - 7px);top:auto;bottom:-9px;border-width:0 2px 2px 0}
 }
-@media(min-width:900px) and (max-width:1250px){[data-tema=isa] .duzelt{grid-template-columns:1fr}}
-@media(max-width:899px){[data-tema=isa] #isa{width:100%;height:300px;object-position:50% 14%}}
+@media(min-width:900px) and (max-width:1250px){[data-foto] .duzelt{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){#derin{transform:none}.okuyor #yay,.okuyor #tarama::before,.belir{animation:none!important}.okuyor #tarama::before{translate:0 -35%}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--zemin);color:var(--yazi);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
 main{max-width:1000px;margin:0 auto;padding:28px 20px 60px}
@@ -73,15 +100,13 @@ const Tema = (() => {
   const FOTO_VAR = false;      // olustur.sh fotoğrafla çalıştırılırsa true olur
   let kayit = {};
   try { kayit = JSON.parse(localStorage.getItem("isaya-tara-tema")) || {}; } catch {}
-  // Fotoğraflı sürüm ilk açılışta İsa temasıyla gelir; sonraki seçim hatırlanır.
-  if (FOTO_VAR ? !kayit.isaGoruldu : kayit.secim === "isa") kayit.secim = FOTO_VAR ? "isa" : null;
-  const durum = { secim: kayit.secim || (matchMedia("(prefers-color-scheme:dark)").matches ? "koyu" : "acik"), renk: { ...ILK, ...kayit.renk }, isaGoruldu: FOTO_VAR };
+  const durum = { secim: ["acik", "koyu", "ozel"].includes(kayit.secim) ? kayit.secim : matchMedia("(prefers-color-scheme:dark)").matches ? "koyu" : "acik", renk: { ...ILK, ...kayit.renk } };
   const isik = r => [1, 3, 5].map(i => parseInt(r.slice(i, i + 2), 16) / 255)
     .map(x => x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4).reduce((t, x, i) => t + x * [.2126, .7152, .0722][i], 0);
   const karsitlik = (a, b) => { const [x, y] = [isik(a), isik(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
   function uygula() {
     const ozel = durum.secim === "ozel", { renk } = durum;
-    kok.dataset.tema = durum.secim;
+    if (FOTO_VAR) kok.dataset.foto = "";
     // Yeşil ve turuncu durum yazıları kutu rengine göre seçilir.
     kok.dataset.ton = (ozel ? isik(renk.kart) < .18 : durum.secim === "koyu") ? "koyu" : "acik";
     for (const k in ILK) ozel ? kok.style.setProperty("--" + k, renk[k]) : kok.style.removeProperty("--" + k);
@@ -97,11 +122,14 @@ const Tema = (() => {
 </script>
 </head>
 <body>
-<img id="isa" alt="Baretli ve iş yelekli İsa, kollarını kavuşturmuş gülümsüyor" src="">
+<aside id="sahne" aria-hidden="true">
+<p id="balon"></p>
+<div id="derin"><div id="disk" class="halka"></div><div id="yay-3b"><div id="yay" class="halka"></div></div>
+<div id="kisi"><img id="isa" alt="" draggable="false" src=""><div id="tarama"></div></div></div>
+</aside>
 <main>
 <header><h1>İSAYA TARA</h1><button type="button" id="temizle" hidden>Geçmişi temizle</button>
 <div class="tema" role="radiogroup" aria-label="Tema">
-<label id="isa-secenek"><input type="radio" name="tema" value="isa">İsa</label>
 <label><input type="radio" name="tema" value="acik">Açık</label>
 <label><input type="radio" name="tema" value="koyu">Koyu</label>
 <label><input type="radio" name="tema" value="ozel">Özel</label></div></header>
@@ -557,12 +585,13 @@ function duzelttir(kart, dosya, { sonuc, resimler }) {
     form.append(el("label", { className: sorun ? "supheli" : "" }, a, g, ...(sorun ? [el("small", { textContent: sorun })] : [])));
   }
   form.append(el("div", { className: "dugmeler" }, el("button", { className: "ana", textContent: "Bu adla kaydet" }),
-    el("button", { type: "button", textContent: "Vazgeç", onclick: () => kartSil(kart) })));
+    el("button", { type: "button", textContent: "Vazgeç", onclick: () => { kartSil(kart); Isa.durumSoyle(); } })));
   form.onsubmit = o => {
     o.preventDefault();
     const d = girdiler.map(g => kirp(g.value));
     if (!d.some(Boolean)) return girdiler[0].focus();
     tamamla(kart, dosya, d);
+    Isa.soyle("Eline sağlık, kaydettim.", 3500);
   };
   kart.replaceChildren(
     el("div", { className: "eski", textContent: dosya.name }),
@@ -581,12 +610,51 @@ function dugmeGuncelle() { temizleDugme.hidden = !liste.querySelector(".tamam,.h
 // Yalnızca bitenleri siler; okunan ve düzeltme bekleyen evraklar kalır.
 temizleDugme.onclick = () => liste.querySelectorAll(".tamam,.hata").forEach(kartSil);
 
+/* İsa: kuyruğun durumunu söyler, okuma sürerken üzerinden tarama ışığı geçer, fareye göre derinlik kazanır.
+   Yalnızca süs; aynı bilgi listede de yazar. */
+const Isa = (() => {
+  const al = id => document.getElementById(id), sahne = al("sahne"), balon = al("balon");
+  if (!Tema.FOTO_VAR) { sahne.remove(); return { belir() {}, soyle() {}, durumSoyle() {}, basla() {}, bitir() {} }; }
+  const BOSTA = "PDF'leri bırak, gerisi bende.";
+  let kalan = 0, zaman;
+  const soyle = (m, sure) => {
+    clearTimeout(zaman);
+    balon.textContent = m;
+    if (sure) zaman = setTimeout(() => durumSoyle(), sure);
+  };
+  const durumSoyle = () => {
+    sahne.classList.toggle("okuyor", kalan > 0);
+    const bekleyen = liste.querySelectorAll(".kontrol").length;
+    soyle(kalan > 1 ? `Okuyorum, ${kalan} evrak kaldı…` : kalan ? "Okuyorum…"
+      : bekleyen ? `${bekleyen} evrakta sana ihtiyacım var.` : BOSTA);
+  };
+  const belir = () => ["kisi", "disk"].forEach(id => {
+    al(id).classList.remove("belir"); void al(id).offsetWidth; al(id).classList.add("belir");
+  });
+  sahne.style.setProperty("--isa-maske", `url("${al("isa").src}")`);
+  addEventListener("pointermove", o => {
+    sahne.style.setProperty("--fx", (o.clientX / innerWidth * 2 - 1).toFixed(3));
+    sahne.style.setProperty("--fy", (o.clientY / innerHeight * 2 - 1).toFixed(3));
+  }, { passive: true });
+  soyle(BOSTA); belir();
+  return {
+    belir, soyle, durumSoyle,
+    basla() { kalan++; durumSoyle(); },
+    bitir(kart) {
+      kalan--; durumSoyle();
+      const m = { tamam: "Tamamdır, kaydettim.", kontrol: "Şuna bir bakar mısın?", hata: "Bu dosyayı açamadım." }[kart.className];
+      if (m) soyle(m, 3500);
+    },
+  };
+})();
+
 let sira = Promise.resolve();
 function ekle(dosyalar) {
   for (const dosya of dosyalar) {
     const durum = el("div", { className: "durum", textContent: "Sırada" });
     const kart = el("li", {}, el("div", { className: "eski", textContent: dosya.name }), durum);
     liste.prepend(kart);
+    Isa.basla();
     sira = sira.then(async () => {
       try {
         if (!/\.pdf$/i.test(dosya.name)) throw new Error("Bu dosya PDF değil.");
@@ -601,11 +669,11 @@ function ekle(dosyalar) {
         durum.textContent = "Açılamadı: " + ({ InvalidPDFException: "PDF bozuk.", PasswordException: "PDF şifreli." }[h?.name] || h?.message || h);
         dugmeGuncelle();
       }
+      Isa.bitir(kart);
     });
   }
 }
-const temaDugme = [...document.querySelectorAll("[name=tema]")].filter(d => Tema.FOTO_VAR || d.value !== "isa"), renkGirdi = [...document.querySelectorAll("[data-renk]")];
-if (!Tema.FOTO_VAR) document.querySelectorAll("#isa,#isa-secenek").forEach(e => e.remove());
+const temaDugme = [...document.querySelectorAll("[name=tema]")], renkGirdi = [...document.querySelectorAll("[data-renk]")];
 function temaGoster() {
   const { secim, renk } = Tema.durum, k = Tema.karsitlik;
   temaDugme.forEach(d => d.checked = d.value === secim);
@@ -617,7 +685,7 @@ function temaGoster() {
     : k(renk.ana, renk.kart) < 3 ? "Düğme rengi kutuya çok yakın, düğmeler zor görünebilir." : "";
   uyari.hidden = !uyari.textContent;
 }
-temaDugme.forEach(d => d.onchange = () => { Tema.durum.secim = d.value; Tema.kaydet(); temaGoster(); });
+temaDugme.forEach(d => d.onchange = () => { Tema.durum.secim = d.value; Tema.kaydet(); temaGoster(); Isa.belir(); });
 renkGirdi.forEach(g => g.oninput = () => { Tema.durum.renk[g.dataset.renk] = g.value; Tema.kaydet(); temaGoster(); });
 document.getElementById("sifirla").onclick = () => { Tema.durum.renk = { ...Tema.ILK }; Tema.kaydet(); temaGoster(); };
 temaGoster();
@@ -625,8 +693,8 @@ temaGoster();
 const secici = document.getElementById("dosya");
 secici.onchange = () => { ekle([...secici.files]); secici.value = ""; };
 let derin = 0;
-addEventListener("dragenter", o => { o.preventDefault(); derin++; document.body.classList.add("ustunde"); });
-addEventListener("dragleave", () => { if (--derin <= 0) { derin = 0; document.body.classList.remove("ustunde"); } });
+addEventListener("dragenter", o => { o.preventDefault(); if (!derin++) Isa.soyle("Bırak gelsin!"); document.body.classList.add("ustunde"); });
+addEventListener("dragleave", () => { if (--derin <= 0) { derin = 0; document.body.classList.remove("ustunde"); Isa.durumSoyle(); } });
 addEventListener("dragover", o => o.preventDefault());
 addEventListener("drop", o => { o.preventDefault(); derin = 0; document.body.classList.remove("ustunde"); ekle([...o.dataTransfer.files]); });
 </script>

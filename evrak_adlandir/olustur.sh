@@ -1,6 +1,6 @@
 #!/bin/sh
-# Kullanım: olustur.sh [FOTOGRAF.jpg CIKTI.html]
-# Fotoğraf verilirse İsa teması da eklenir. Depo herkese açık: fotoğrafı ve o çıktıyı depoya koyma.
+# Kullanım: olustur.sh [FOTOGRAF.webp CIKTI.html]
+# Arka planı şeffaf fotoğraf verilirse sağda İsa sahnesi de olur. Depo herkese açık: fotoğrafı ve o çıktıyı depoya koyma.
 # sablon.html ile OCR/PDF kütüphanelerini tek dosyada birleştirir: İSAYA TARA.html
 set -e
 burasi=$(cd "$(dirname "$0")" && pwd)
@@ -30,7 +30,7 @@ const parca = {
 };
 const html = fs.readFileSync(b + "/sablon.html", "utf8")
   .replace("/*FOTO_VAR*/false", String(!!foto))
-  .replace("/*FOTO*/", () => foto ? "data:image/jpeg;base64," + fs.readFileSync(foto).toString("base64") : "")
+  .replace("/*FOTO*/", () => foto ? "data:image/webp;base64," + fs.readFileSync(foto).toString("base64") : "")
   .replace(/\/\*(PDFJS|TESSERACT|PDF_ISCI_B64|OCR_ISCI_B64)\*\//g, (_, k) => parca[k]);
 fs.writeFileSync(cikti, html);
 JS
