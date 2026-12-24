@@ -18,7 +18,7 @@
 --isik:drop-shadow(0 0 1px #e4f1ff) drop-shadow(0 0 3px color-mix(in srgb,var(--ana) 85%,#fff)) drop-shadow(0 0 26px color-mix(in srgb,var(--ana) 55%,transparent))}
 #sahne{display:none}
 [data-foto] #sahne{display:block;position:relative;height:290px;--b:225px;--h:calc(var(--b)*.74);--alt:19px;--r:calc(var(--h)*.5);pointer-events:none}
-html{overflow-x:clip}
+html{overflow-x:clip;scrollbar-gutter:stable}
 #derin{position:absolute;inset:0;transform-style:preserve-3d;transform:perspective(1100px) rotateY(calc(var(--fx,0)*9deg)) rotateX(calc(var(--fy,0)*-5deg));transition:transform .25s ease-out}
 .halka{position:absolute;left:50%;border-radius:50%;translate:-50% 0}
 #disk{width:calc(var(--h)*.88);height:calc(var(--h)*.88);bottom:calc(var(--alt) + var(--h)*.06);transform:translateZ(-50px);box-shadow:inset 0 calc(var(--h)*.05) calc(var(--h)*.12) rgb(0 0 0/.38);
@@ -55,7 +55,8 @@ background:linear-gradient(transparent 80%,color-mix(in srgb,var(--serit) 32%,tr
 @media(min-width:900px){
 [data-foto] body{display:grid;grid-template-columns:minmax(0,1fr) clamp(330px,39vw,78vh)}
 [data-foto] main{grid-column:1;grid-row:1;width:100%;padding-inline:36px}
-[data-foto] #sahne{grid-column:2;grid-row:1;position:sticky;top:0;height:100vh;--b:min(77vh,46vw);--alt:calc(var(--b)*.082)}
+/* fixed: hareket ederken taşan kısım sayfayı uzatıp kaydırma çubuğu çıkarmasın */
+[data-foto] #sahne{position:fixed;top:0;right:0;width:clamp(330px,39vw,78vh);height:100vh;--b:min(77vh,46vw);--alt:calc(var(--b)*.082)}
 #balon{left:50%;top:auto;bottom:calc(var(--b)*1.09 + var(--alt));translate:-50% 0;max-width:86%;width:max-content;text-align:center;font-size:18px}
 #balon::after{right:auto;left:calc(50% - 7px);top:auto;bottom:-9px;border-width:0 2px 2px 0}
 }
