@@ -30,6 +30,7 @@ const parca = {
 };
 const html = fs.readFileSync(b + "/sablon.html", "utf8")
   .replace("/*FOTO_VAR*/false", String(!!foto))
+  .replace("/*IKON*/", () => fs.readFileSync(b + "/ikon.png").toString("base64"))
   .replace("/*FOTO*/", () => foto ? "data:image/webp;base64," + fs.readFileSync(foto).toString("base64") : "")
   .replace(/\/\*(PDFJS|TESSERACT|PDF_ISCI_B64|OCR_ISCI_B64)\*\//g, (_, k) => parca[k]);
 fs.writeFileSync(cikti, html);

@@ -6,7 +6,7 @@
 <!-- connect-src 'none': sayfa internete hiçbir şey gönderemez. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src blob:; img-src blob: data:; font-src data: blob:; style-src 'unsafe-inline'; connect-src 'none'">
 <title>İSAYA TARA</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke-width='4'%3E%3Ccircle cx='16' cy='16' r='9' stroke='%231f6fc4'/%3E%3Cpath d='M16 1v8M16 23v8M1 16h8M23 16h8' stroke='%233f9a45'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/png;base64,/*IKON*/">
 <style>
 :root{color-scheme:light;--zemin:#f3f5f7;--kart:#fff;--yazi:#1c2630;--ana:#0b5cab;--ana-yazi:#fff;--iyi:#1a7440;--dikkat:#a34700;
 --soluk:color-mix(in srgb,var(--yazi) 72%,var(--kart));--cizgi:color-mix(in srgb,var(--yazi) 24%,var(--kart));--dikkat-zemin:color-mix(in srgb,var(--dikkat) 12%,var(--kart))}
@@ -49,7 +49,7 @@ background:linear-gradient(transparent 80%,color-mix(in srgb,var(--serit) 32%,tr
 #balon::after{right:auto;left:calc(50% - 7px);top:auto;bottom:-9px;border-width:0 2px 2px 0}
 }
 @media(min-width:900px) and (max-width:1250px){[data-foto] .duzelt{grid-template-columns:1fr}}
-@media(prefers-reduced-motion:reduce){#derin{transform:none}#govde{transform:perspective(620px) rotateY(-13deg) rotateX(9deg)}.okuyor #yay,.okuyor #tarama::before,.belir,.okuyor .nisan,.isabet .nisan,.isabet .kat.on .nisan,.isabet .kat.on .isa,#govde.kur .kat,.okuyor #huzme rect{animation:none!important}.okuyor #tarama::before{translate:0 -35%}}
+@media(prefers-reduced-motion:reduce){#derin{transform:none}#govde{transform:perspective(620px) rotateY(-13deg) rotateX(9deg)}#sayac{transform:perspective(620px) rotateY(12deg) rotateX(9deg)}.okuyor #yay,.okuyor #tarama::before,.belir,.okuyor .nisan,.isabet .nisan,.isabet .kat.on .nisan,.isabet .kat.on .isa,#govde.kur .kat,.okuyor #huzme rect{animation:none!important}.okuyor #tarama::before{translate:0 -35%}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--zemin);color:var(--yazi);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
 main{max-width:1000px;margin:0 auto;padding:28px 20px 60px}
@@ -59,6 +59,29 @@ header{display:flex;flex-wrap:wrap;align-items:center;gap:12px;min-height:42px;m
 #logo>span{position:absolute;opacity:0}
 #govde{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .25s ease-out;
 transform:perspective(620px) rotateY(calc(-13deg + var(--fx,0)*17deg)) rotateX(calc(9deg - var(--fy,0)*12deg))}
+#sag{display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+#sag .dugmeler{flex-wrap:nowrap}
+/* ---- 3D sayaç: logo gibi katmanlı ---- */
+#sayac{width:310px;aspect-ratio:560/118;position:relative;transform-style:preserve-3d;transition:transform .25s ease-out;
+transform:perspective(620px) rotateY(calc(12deg + var(--fx,0)*13deg)) rotateX(calc(9deg - var(--fy,0)*12deg))}
+#sayac svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;fill:none;stroke-width:10;stroke-linejoin:bevel;transform:translateZ(calc(var(--n)*1.6px - 6px))}
+#sayac .sure{stroke:color-mix(in srgb,var(--yazi) 55%,var(--zemin))}
+#sayac .yuzde{stroke:color-mix(in srgb,var(--ana),#000 48%)}
+#sayac .oluk{stroke:color-mix(in srgb,var(--yazi) 26%,var(--zemin));stroke-width:16}
+#sayac .dolu{stroke:color-mix(in srgb,var(--serit),#000 45%);stroke-width:16;stroke-dasharray:var(--oran,0) 200;transition:stroke-dasharray .5s ease-out}
+#sayac .on .sure{stroke:var(--yazi)}
+#sayac .on .yuzde{stroke:var(--ana)}
+#sayac .on .oluk{stroke:color-mix(in srgb,var(--yazi) 14%,var(--zemin))}
+#sayac .on .dolu{stroke:var(--serit)}
+[data-ton=koyu] #sayac .on .yuzde{filter:drop-shadow(0 0 5px color-mix(in srgb,var(--ana) 70%,transparent))}
+[data-ton=koyu] #sayac .on .dolu{filter:drop-shadow(0 0 6px color-mix(in srgb,var(--serit) 80%,transparent))}
+#ayar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:14px}
+#ayar>span{margin-right:auto;overflow-wrap:anywhere}
+#hafiza{margin-top:12px;background:var(--kart);border:1px solid var(--cizgi);border-radius:8px;padding:12px 16px}
+#hafiza p{margin:0}
+#hafiza ul{list-style:none;margin:8px 0 0;padding:0}
+#hafiza li{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:6px 0;border-top:1px solid var(--cizgi);overflow-wrap:anywhere}
+.bekler .durum{color:var(--dikkat)}
 .kat{position:absolute;inset:0;width:100%;height:100%;overflow:visible;fill:none;stroke-width:15;stroke-linejoin:bevel;transform:translateZ(calc(var(--n)*1.7px - 9px))}
 .kat .isa{stroke:color-mix(in srgb,var(--ana),var(--koyult))}
 .kat .tara{stroke:color-mix(in srgb,var(--yazi) 55%,var(--zemin))}
@@ -156,11 +179,12 @@ const Tema = (() => {
 <div id="kisi"><img id="isa" alt="" draggable="false" src="/*FOTO*/"><div id="tarama"></div></div></div>
 </aside>
 <main>
-<header><h1 id="logo"><span>İSAYA TARA</span></h1><button type="button" id="temizle" hidden>Geçmişi temizle</button>
+<header><h1 id="logo"><span>İSAYA TARA</span></h1><div id="sag"><div class="dugmeler"><button type="button" id="temizle" hidden>Geçmişi temizle</button>
 <div class="tema" role="radiogroup" aria-label="Tema">
 <label><input type="radio" name="tema" value="acik">Açık</label>
 <label><input type="radio" name="tema" value="koyu">Koyu</label>
-<label><input type="radio" name="tema" value="ozel">Özel</label></div></header>
+<label><input type="radio" name="tema" value="ozel">Özel</label></div></div>
+<div id="sayac" role="progressbar" aria-label="Okuma ilerlemesi" aria-valuemin="0" aria-valuemax="100"></div></div></header>
 <div id="renkler" hidden>
 <label><input type="color" data-renk="zemin">Arka plan</label>
 <label><input type="color" data-renk="kart">Kutu</label>
@@ -169,7 +193,12 @@ const Tema = (() => {
 <button type="button" id="sifirla">Renkleri sıfırla</button>
 <p id="okunmaz" role="status" hidden></p></div>
 <label id="alan"><input id="dosya" type="file" accept="application/pdf,.pdf" multiple>
-<strong>PDF'leri buraya sürükle</strong><span>veya seçmek için tıkla. Yeni adlı kopya İndirilenler klasörüne kaydedilir.</span></label>
+<strong>PDF'leri buraya sürükle</strong><span>veya seçmek için tıkla</span></label>
+<div id="ayar"><span>Kayıt yeri: <b id="yer">İndirilenler</b></span>
+<button type="button" id="izin-ver" class="ana" hidden>Klasöre izin ver</button>
+<button type="button" id="klasor-sec">Klasör seç</button><button type="button" id="klasor-birak" hidden>İndirilenler'e dön</button>
+<button type="button" id="hafiza-ac" aria-expanded="false">Hafıza</button></div>
+<div id="hafiza" hidden></div>
 <ul id="liste" aria-live="polite"></ul>
 </main>
 <script>/*PDFJS*/</script>
@@ -303,7 +332,7 @@ function birimOku(satirlar, desen) {
   };
 }
 
-const ALAN_ADLARI = ["irsaliye", "talep", "sapNo", "belgeNo", "aciklama", "tutanakNo",
+const ALAN_ADLARI = ["irsaliye", "talep", "sapNo", "belgeNo", "aciklama", "tutanakNo", "unvan",
   "edenIl", "edenBirim", "edilenIl", "edilenBirim"];
 function sayfaCoz(metinler) {
   const o = { tur: turBul(metinler), hareket: new Map(), uretimYeri: new Map() };
@@ -336,7 +365,7 @@ function sayfaCoz(metinler) {
         const fis = sonra(/RSALIYE N[O0][^\d]{0,3}/);
         if (fis?.startsWith("49")) bu.talep.add(fis);
         const a = satir.match(/^.{0,4}[çc][ıi]klama[^\p{L}\d]+(.+)$/iu);
-        if (a) bu.aciklama.add(projeDuzelt(kirp(a[1])));
+        if (a && /\p{L}{3}/u.test(a[1])) bu.aciklama.add(projeDuzelt(kirp(a[1])));
         // "... 7055 D010 C 351": üretim yeri, depo, G/Ç, hareket türü
         const h = K.match(/(?<!\S)(\d{4})\s+(?:\S{4}\s+)?(?:\S{1,2}\s+)?(351|101|411|415)(?!\d)/)
           || K.match(/(?<!\S)(\d{4})\s+\S{4}\s+[GC6]\s+(\d{3})(?!\d)/);
@@ -347,6 +376,8 @@ function sayfaCoz(metinler) {
       const eden = birimOku(satirlar, /ALEP EDEN BIR/), edilen = birimOku(satirlar, /ALEP EDILEN BIR/);
       bu.edenIl.add(eden.il); bu.edenBirim.add(eden.birim); bu.edilenIl.add(edilen.il); bu.edilenBirim.add(edilen.birim);
     }
+    // Firma adı: şirket eki taşıyan, bize ait olmayan ilk satır
+    if (o.tur === "irsaliye") bu.unvan.add(firmaKisalt(kirp(satirlar.find(x => /\b(LTD|LIMITED|ANONIM|A\.? ?S\b|SAN\b|TIC\b)/.test(kat(x)) && !/CORUH|AKSA|SAYIN/.test(kat(x))) || "")));
     bu.talep.delete(null);
     if (!bu.talep.size) for (const d of yedek) bu.talep.add(d);
     for (const [k, k2] of Object.entries(bu)) for (const d of k2) oyVer(o[k], d);
@@ -361,6 +392,14 @@ function isimBul(birim, aciklama) {
   const k = karar(birim.size ? birim : aciklama);
   return { ...k, deger: projeNokta(k.deger) };
 }
+/* Yazılması unutulmuş proje adını evrakın herhangi bir yerinden bulur: "26.08.OB.01 ENER" */
+function projeAra(sayfalar) {
+  const m = new Map();
+  for (const metin of sayfalar.flat())
+    for (const d of new Set((buyuk(metin).match(/(?<![\d.])\d{2}\.(?:[\p{L}\d]{2,4}\.)+\d{2}[ .]\p{L}{3,}/gu) || []).map(projeDuzelt))) oyVer(m, d);
+  return yazimBirlestir(m);
+}
+const YER_IL = { 7151: "RIZE", 7155: "ARTVIN", 7055: "ARTVIN" };      // SAP üretim yeri -> il
 /* İller veya ambarlar arası aktarımsa adı, değilse null. */
 function aktarimBul(form, belge, topla) {
   const [edenIl, edilenIl] = ["edenIl", "edilenIl"].map(k => karar(topla(form, k)));
@@ -369,7 +408,13 @@ function aktarimBul(form, belge, topla) {
   if (edenIl.deger && edilenIl.deger && edenIl.deger !== edilenIl.deger)
     return ad(ILLER[edilenIl.deger], ILLER[edenIl.deger], edilenIl.sorun || edenIl.sorun);
   const yerler = new Set(belge.filter(s => guvenli(s.uretimYeri)).map(s => birinci(s.uretimYeri)));
-  if (yerler.size > 1) return { deger: "", sorun: "İller arası aktarım görünüyor ama iller okunamadı" };
+  if (yerler.size > 1) {
+    // Formda il yok; 351 çıkış yerini, 101 giriş yerini gösterir.
+    const il = h => YER_IL[birinci(birlestir(...belge.filter(s => birinci(s.hareket) === h).map(s => s.uretimYeri)))];
+    const [veren, alan] = [il("351"), il("101")];
+    if (veren && alan && veren !== alan) return { ...ad(ILLER[veren], ILLER[alan]), tahmin: "Aktarım illeri SAP üretim yerinden bulundu." };
+    if (!veren || !alan) return { deger: "", sorun: "İller arası aktarım görünüyor ama iller okunamadı" };
+  }
   const ambar = m => Object.keys(AMBARLAR).find(x => kat(birinci(m)).startsWith(x));
   const eden = ambar(edenB), edilen = ambar(edilenB);
   if (!eden || eden === edilen) return null;
@@ -384,7 +429,13 @@ function coz(sayfalar) {
   const topla = (l, k) => birlestir(...l.map(s => s[k]));
   const irs = turden("irsaliye"), form = turden("form"), belge = turden("belge");
   const taninmayan = hepsi.flatMap((s, i) => s.tur || s.bos ? [] : [i + 1]);
-  const notlar = taninmayan.length ? `Sayfa ${taninmayan.join(", ")} ek sayfa sayıldı, ada katılmadı.` : "";
+  const notlar = taninmayan.length ? [`Sayfa ${taninmayan.join(", ")} ek sayfa sayıldı, ada katılmadı.`] : [];
+  // Bir alan boş veya şüpheliyse evrakın başka yerinden bulunan net değeri kullanır.
+  const tamamlaAlan = (a, oylar, not) => {
+    if ((a.deger && !a.sorun) || !guvenli(oylar)) return a;
+    notlar.push(not);
+    return { deger: projeNokta(birinci(oylar)), sorun: "" };
+  };
   const sapNo = topla(irs, "sapNo");
 
   // ---- Tutanak ----
@@ -394,8 +445,13 @@ function coz(sayfalar) {
     // Aynı belge iki kez taranmışsa da her sayfa ayrı yazılır.
     belge.forEach((s, i) => alan[`${i + 1}. belge no`] = karar(s.belgeNo));
     if (!belge.length) alan["1. belge no"] = { deger: "", sorun: "Giriş/çıkış belgesi bulunamadı" };
-    alan["Proje adı"] = karar(yazimBirlestir(topla(belge, "aciklama")));
-    return { alanlar: alan, notlar };
+    const acik = yazimBirlestir(topla(belge, "aciklama"));
+    alan["Proje adı"] = karar(acik);
+    if (!alan["Proje adı"].deger && guvenli(projeAra(sayfalar))) {
+      alan["Proje adı"] = { deger: birinci(projeAra(sayfalar)), sorun: "" };
+      notlar.push("Proje adı evraktaki diğer yazılardan bulundu.");
+    }
+    return { tur: "tutanak", alanlar: alan, notlar, anahtarlar: { "Proje adı": acik.size && "proje|" + anahtar(birinci(acik)) } };
   }
 
   let irsaliye = { deger: "", sorun: "" };
@@ -404,7 +460,7 @@ function coz(sayfalar) {
   if ((form.length || sapNo.size) && /^(?=.*A)[ARZMH4]{3}$/.test(seri)) seri = "AAA";
   const irsAna = seriUygula(topla(irs, "irsaliye"), seri), irsYan = seriUygula(topla(belge, "irsaliye"), seri);
   if (irs.length || irsYan.size) irsaliye = ikili(irsAna, irsYan);
-  else if (taninmayan.length) irsaliye.sorun = `Sayfa ${taninmayan.join(", ")} tanınamadı. İrsaliye yoksa boş bırak`;
+  else if (taninmayan.length) irsaliye = { deger: "", yok: true, sorun: `Sayfa ${taninmayan.join(", ")} tanınamadı. İrsaliye yoksa boş bırak` };
 
   const kume = { "351": [], "101": [], diger: [], q: [] };
   for (const s of belge) {
@@ -431,10 +487,12 @@ function coz(sayfalar) {
   // İrsaliye sayfası okunamayacak kadar solgunsa 101'deki başka firmaya ait seri yeter.
   const firmaIrs = irs.length || (irsYan.size && seri && seri !== "AAA");
   if (firmaIrs && !form.length && !kume["351"].length && !sapNo.size && kume["101"].length) {
-    const f = karar(aciklama), sirket = topla(hepsi, "sirket"), yer = birinci(topla(belge, "uretimYeri")).slice(0, 2);
+    const unvan = yazimBirlestir(topla(irs, "unvan"));
+    const f = tamamlaAlan(karar(aciklama), unvan, "Firma adı irsaliyeden alındı."), sirket = topla(hepsi, "sirket"), yer = birinci(topla(belge, "uretimYeri")).slice(0, 2);
     const g = karar(sirket.size === 1 ? sirket : new Map([[{ 70: "AKSA", 71: "EDAŞ" }[yer] || "", 2]]));
     if (!g.deger) g.sorun = "Aksa mı Çoruh mu okunamadı";
-    return { notlar: irs.length ? notlar : "", alanlar: {
+    if (!irs.length) notlar.length = 0;
+    return { tur: "gelen", notlar, anahtarlar: { "Firma": f.deger && "firma|" + anahtar(f.deger), "Şirket": g.deger && `sirket|${g.deger}|${birinci(topla(belge, "uretimYeri"))}` }, alanlar: {
       "Firma": { ...f, deger: firmaKisalt(f.deger) }, "İrsaliye No": irsaliye, "101 belge no": cok(kume["101"]),
       ...(kume.q.length ? { "411/415 belge no": cok(kume.q) } : {}),
       "Şirket": { deger: g.deger && g.deger + " ARTVİN", sorun: g.sorun },
@@ -449,18 +507,127 @@ function coz(sayfalar) {
   alan["Talep No"].sorun ||= karisikMi(form, "talep");
   for (const k of ["351", "101"])
     alan[k + " belge no"] = kume[k].length ? tek(kume[k])
-      : { deger: "", sorun: irs.length ? "Bu sayfa bulunamadı. Evrakta yoksa boş bırak" : "" };
+      : { deger: "", yok: true, sorun: irs.length ? "Bu sayfa bulunamadı. Evrakta yoksa boş bırak" : "" };
+  if (!alan["Talep No"].deger && !form.length) alan["Talep No"].yok = true;
+  if (!kume["351"].length && guvenli(sapNo)) {
+    alan["351 belge no"] = { deger: birinci(sapNo), sorun: "" };
+    notlar.push("351 belge no irsaliyedeki SAP belge no'dan alındı.");
+  }
   const c = alan["351 belge no"];
   if (!belge.length && !irs.length) c.sorun = "Giriş/çıkış belgesi bulunamadı";
   if (!c.sorun && c.deger && guvenli(sapNo) && birinci(sapNo) !== c.deger)
     c.sorun = `İrsaliyedeki SAP belge no farklı: ${birinci(sapNo)}`;
   if (kume.q.length) alan["411/415 belge no"] = cok(kume.q);
   if (kume.diger.length) alan["Diğer belge no"] = cok(kume.diger);
-  alan["İsim"] = aktarimBul(form, belge, topla) || isimBul(yazimBirlestir(topla(form, "edenBirim")), aciklama);
+  const eden = yazimBirlestir(topla(form, "edenBirim")), edilen = yazimBirlestir(topla(form, "edilenBirim"));
+  const aktarim = aktarimBul(form, belge, topla);
+  alan["İsim"] = aktarim || tamamlaAlan(isimBul(eden, aciklama), projeAra(sayfalar), "İsim evraktaki diğer yazılardan bulundu.");
+  if (aktarim?.tahmin) notlar.push(aktarim.tahmin);
+  const iz = (aktarim ? ["aktarim", birinci(topla(form, "edilenIl")), birinci(edilen), birinci(topla(form, "edenIl")), birinci(eden)] : ["isim", birinci(eden), birinci(aciklama)]).map(anahtar);
   if (kume.q.length) alan["Ek"] = { deger: Q_EKI, sorun: "" };
-  return { alanlar: alan, notlar };
+  return { tur: "cikis", alanlar: alan, notlar, anahtarlar: { "İsim": iz.slice(1).some(Boolean) && iz.join("|") } };
 }
 const adYap = d => buyuk(d.filter(Boolean).join("-")) + ".pdf";
+
+/* Hafıza: elle düzeltilen isim, firma ve proje adlarını evraktaki yazısıyla eşleyip saklar; bir de
+   "bu tür evrakta bu sayfa olmaz" bilgisini. Numaralar her evrakta değiştiği için öğrenilmez. */
+const Hafiza = (() => {
+  const AD = "isaya-tara-hafiza";
+  let kural = {};
+  try { kural = JSON.parse(localStorage.getItem(AD)) || {}; } catch {}
+  const yaz = () => { try { localStorage.setItem(AD, JSON.stringify(kural)); } catch {} };
+  const bosAnahtar = (s, ad) => `bos|${s.tur}|${ad}`;
+  return {
+    uygula(s) {
+      for (const [ad, a] of Object.entries(s.alanlar)) {
+        const k = s.anahtarlar[ad], b = bosAnahtar(s, ad);
+        if (k && Object.hasOwn(kural, k)) {
+          s.alanlar[ad] = { ...a, deger: kural[k].deger, sorun: "" };
+          s.notlar.push(`${ad} hafızadan: ${kural[k].deger}`);
+        } else if (a.yok && a.sorun && !a.deger && Object.hasOwn(kural, b)) {
+          a.sorun = "";
+          s.notlar.push(`${ad} evrakta yok, önceki seçimine göre atlandı.`);
+        }
+      }
+      return s;
+    },
+    ogren(s, yeni) {
+      Object.entries(s.alanlar).forEach(([ad, a], i) => {
+        const v = buyuk(yeni[i]), k = s.anahtarlar[ad], b = bosAnahtar(s, ad);
+        if (v) delete kural[b];
+        if (v === buyuk(a.deger) && !a.sorun) return;
+        if (v && k) kural[k] = { ad, deger: v, eski: a.deger && buyuk(a.deger) !== v ? buyuk(a.deger) : "" };
+        else if (!v && a.yok) kural[b] = { ad, deger: "", tur: s.tur };
+      });
+      yaz();
+    },
+    liste: () => Object.entries(kural),
+    sil(k) { delete kural[k]; yaz(); },
+  };
+})();
+
+/* Kayıt yeri: seçilen klasör IndexedDB'de hatırlanır. Tarayıcı izni yenilemek isterse kayıtlar izin verilene dek bekler. */
+const Kayit = (() => {
+  let klasor = null, izin = "", sira = Promise.resolve();
+  const depo = (kip, is) => new Promise((tamam, ret) => {
+    const a = indexedDB.open("isaya-tara", 1);
+    a.onupgradeneeded = () => a.result.createObjectStore("kayit");
+    a.onerror = () => ret(a.error);
+    a.onsuccess = () => {
+      const t = a.result.transaction("kayit", kip), i = is(t.objectStore("kayit"));
+      t.oncomplete = () => { a.result.close(); tamam(i.result); };
+      t.onerror = t.onabort = () => ret(t.error);
+    };
+  });
+  const bak = async () => izin = klasor ? await klasor.queryPermission({ mode: "readwrite" }) : "";
+  const oku = async (ad, olustur) => { try { return await klasor.getFileHandle(ad, { create: olustur }); } catch (h) { if (h.name === "NotFoundError" && !olustur) return null; throw h; } };
+  const ayni = async (f, dosya) => {
+    if (f.size !== dosya.size) return false;
+    const [a, b] = (await Promise.all([f, dosya].map(x => x.arrayBuffer()))).map(x => new Uint8Array(x));
+    return a.every((x, i) => x === b[i]);
+  };
+  // Farklı bir dosyanın üzerine yazmaz, sonuna (2), (3)… ekler.
+  async function klasoreYaz(dosya, ad) {
+    const kok = ad.replace(/\.pdf$/, "");
+    for (let n = 1; ; n++) {
+      const deneme = n > 1 ? `${kok} (${n}).pdf` : ad, var_ = await oku(deneme, false);
+      if (var_) { if (await ayni(await var_.getFile(), dosya)) return deneme; continue; }
+      const y = await (await oku(deneme, true)).createWritable();
+      await y.write(dosya); await y.close();
+      return deneme;
+    }
+  }
+  const K = {
+    var: "showDirectoryPicker" in window,
+    hazir: (async () => { try { klasor = await depo("readonly", d => d.get("klasor")) || null; await bak(); } catch { klasor = null; } })(),
+    get ad() { return klasor?.name || ""; },
+    get bekliyor() { return !!klasor && izin !== "granted"; },
+    async sec() {
+      const k = await showDirectoryPicker({ id: "isaya-tara", mode: "readwrite", startIn: "desktop" });
+      klasor = k; await bak();
+      try { await depo("readwrite", d => d.put(k, "klasor")); } catch {}
+    },
+    async izinIste() { izin = await klasor.requestPermission({ mode: "readwrite" }); },
+    async birak() { klasor = null; izin = ""; try { await depo("readwrite", d => d.delete("klasor")); } catch {} },
+    /* {yer, ad} döndürür; izin bekleniyorsa null. */
+    kaydet(dosya, ad) {
+      const is = sira.then(async () => {
+        await K.hazir;
+        if (!klasor) { indir(dosya, ad); return { yer: "İndirilenler", ad }; }
+        if (await bak() !== "granted") return null;
+        try { return { yer: klasor.name + " klasörü", ad: await klasoreYaz(dosya, ad) }; }
+        catch (h) {
+          console.error(h);
+          indir(dosya, ad);
+          return { yer: "İndirilenler", ad, uyari: `${klasor.name} klasörüne yazılamadı. Klasör taşındı veya silindiyse yeniden seç.` };
+        }
+      });
+      sira = is.catch(() => {});
+      return is;
+    },
+  };
+  return K;
+})();
 
 const parcaUrl = id => {
   const b = Uint8Array.from(atob(document.getElementById(id).textContent), c => c.charCodeAt(0));
@@ -518,12 +685,16 @@ async function pdfOku(dosya, bildir) {
   try {
     const sayfalar = [];
     for (let i = 1; i <= pdf.numPages; i++) sayfalar.push({ s: await pdf.getPage(i), don: 0, metin: [] });
-    let biten = 0;
+    // İlk okuma işin %70'i sayılır; emin olmak için yapılan ek okumalar kalanı doldurur.
+    let asama = { taban: 0, pay: .7, plan: 0, biten: 0 }, enCok = 0;
     const oku = async (p, dpi, don = p.don, bolge, sil) => {
+      const a = asama;
+      a.plan++;
       const t = await ciz(p.s, dpi, don, bolge, sil), b = await blobYap(t, "image/png");
       t.width = t.height = 0;
       const { data } = await havuz.addJob("recognize", b, { rotateAuto: true });
-      bildir(++biten);
+      a.biten++;
+      bildir(enCok = Math.max(enCok, a.taban + a.pay * a.biten / a.plan));
       return data.text;
     };
     await Promise.all(sayfalar.map(async p => {
@@ -534,7 +705,7 @@ async function pdfOku(dosya, bildir) {
         if (turBul([m])) { p.don = don; p.metin = [m, await oku(p, 300)]; return; }
       }
     }));
-    const sonucAl = () => coz(sayfalar.map(p => p.metin));
+    const sonucAl = () => Hafiza.uygula(coz(sayfalar.map(p => p.metin)));
     const sorunlu = s => Object.values(s.alanlar).some(x => x.sorun);
     let sonuc = sonucAl();
     // Emin değilse sormadan önce: imzasız hâli ve yalnızca numara bölgesi büyütülerek, sonra bir kez daha.
@@ -542,20 +713,27 @@ async function pdfOku(dosya, bildir) {
       p => [oku(p, 250, p.don, TAM, true), ...(BOLGE[turBul(p.metin)] || []).map(b => oku(p, 400, p.don, b, true))],
       p => [oku(p, 350), ...(BOLGE[turBul(p.metin)] || []).map(b => oku(p, 300, p.don, b))],
     ];
-    for (const tur of turlar) {
+    for (const [i, tur] of turlar.entries()) {
       if (!sorunlu(sonuc)) break;
+      asama = { taban: [.7, .88][i], pay: [.18, .1][i], plan: 0, biten: 0 };
       await Promise.all(sayfalar.map(async p => p.metin.push(...await Promise.all(tur(p)))));
       sonuc = sonucAl();
     }
-    const resimler = [];
-    if (sorunlu(sonuc))
-      for (const p of sayfalar) {
-        const t = await ciz(p.s, 130, p.don);
-        resimler.push(URL.createObjectURL(await blobYap(t, "image/jpeg")));
-        t.width = t.height = 0;
-      }
-    return { sonuc, resimler };
+    return { sonuc, donler: sayfalar.map(p => p.don) };
   } finally { pdf.destroy(); }
+}
+
+/* Düzeltme ekranında gösterilecek sayfa resimleri */
+async function resimle(dosya, donler) {
+  const pdf = await pdfjsLib.getDocument({ data: await dosya.arrayBuffer(), isEvalSupported: false }).promise, resimler = [];
+  try {
+    for (const [i, don] of donler.entries()) {
+      const t = await ciz(await pdf.getPage(i + 1), 130, don);
+      resimler.push(URL.createObjectURL(await blobYap(t, "image/jpeg")));
+      t.width = t.height = 0;
+    }
+  } finally { pdf.destroy(); }
+  return resimler;
 }
 
 function el(tur, ozellik = {}, ...cocuk) {
@@ -568,20 +746,38 @@ function indir(dosya, ad) {
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
-function tamamla(kart, dosya, degerler, notlar) {
-  const ad = adYap(degerler);
-  kart.className = "tamam";
-  kart.querySelectorAll("img").forEach(r => URL.revokeObjectURL(r.src));
-  kart.replaceChildren(
-    el("div", { className: "eski", textContent: dosya.name }),
-    el("div", { className: "durum", textContent: "Kaydedildi" }),
-    el("div", { className: "yeni", textContent: ad }),
-    ...(notlar ? [el("p", { className: "not", textContent: notlar })] : []),
-    el("button", { type: "button", textContent: "Tekrar indir", onclick: () => indir(dosya, ad) }));
-  indir(dosya, ad);
+const bekleyenler = new Map();      // kart -> klasör izni gelince kaydet
+const resimSil = kart => kart.querySelectorAll("img").forEach(r => URL.revokeObjectURL(r.src));
+async function tamamla(kart, dosya, degerler, okuma) {
+  const ad = adYap(degerler), { notlar } = okuma.sonuc;
+  const kayit = await Kayit.kaydet(dosya, ad), dugme = (m, onclick) => el("button", { type: "button", textContent: m, onclick });
+  resimSil(kart);
+  const ust = [el("div", { className: "eski", textContent: dosya.name })];
+  const alt = [...new Set([kayit?.uyari, ...notlar])].filter(Boolean).map(n => el("p", { className: "not", textContent: n }));
+  const duzelt = dugme("Düzelt", async o => {
+    o.target.disabled = true;
+    const degerli = Object.entries(okuma.sonuc.alanlar).map(([a, x], i) => [a, { ...x, deger: degerler[i] }]);
+    await duzelttir(kart, dosya, { ...okuma, sonuc: { ...okuma.sonuc, alanlar: Object.fromEntries(degerli) } }, () => tamamla(kart, dosya, degerler, okuma));
+  });
+  if (kayit) {
+    bekleyenler.delete(kart);
+    kart.className = "tamam";
+    kart.replaceChildren(...ust, el("div", { className: "durum", textContent: `Kaydedildi: ${kayit.yer}` }),
+      el("div", { className: "yeni", textContent: kayit.ad }), ...alt,
+      el("div", { className: "dugmeler" }, dugme("Tekrar kaydet", () => tamamla(kart, dosya, degerler, okuma)), duzelt));
+  } else {
+    kart.className = "bekler";
+    bekleyenler.set(kart, () => tamamla(kart, dosya, degerler, okuma));
+    kart.replaceChildren(...ust, el("div", { className: "durum", textContent: `${Kayit.ad} klasörü için izin bekliyor` }),
+      el("div", { className: "yeni", textContent: ad }), ...alt,
+      el("div", { className: "dugmeler" }, dugme("İzin ver ve kaydet", izinVer), duzelt));
+    yerGoster();
+  }
   dugmeGuncelle();
 }
-function duzelttir(kart, dosya, { sonuc, resimler }) {
+async function duzelttir(kart, dosya, okuma, geri) {
+  const { sonuc } = okuma, resimler = await resimle(dosya, okuma.donler);
+  bekleyenler.delete(kart);
   kart.className = "kontrol";
   const girdiler = [], form = el("form");
   for (const [a, { deger, sorun }] of Object.entries(sonuc.alanlar)) {
@@ -589,25 +785,32 @@ function duzelttir(kart, dosya, { sonuc, resimler }) {
     girdiler.push(g);
     form.append(el("label", { className: sorun ? "supheli" : "" }, a, g, ...(sorun ? [el("small", { textContent: sorun })] : [])));
   }
-  form.append(el("div", { className: "dugmeler" }, el("button", { className: "ana", textContent: "Bu adla kaydet" }),
-    el("button", { type: "button", textContent: "Vazgeç", onclick: () => { kartSil(kart); Isa.durumSoyle(); } })));
-  form.onsubmit = o => {
+  const kaydet = el("button", { className: "ana", textContent: "Bu adla kaydet" });
+  form.append(el("div", { className: "dugmeler" }, kaydet,
+    el("button", { type: "button", textContent: "Vazgeç", onclick: () => { if (geri) geri(); else kartSil(kart); Isa.durumSoyle(); } })));
+  form.onsubmit = async o => {
     o.preventDefault();
     const d = girdiler.map(g => kirp(g.value));
     if (!d.some(Boolean)) return girdiler[0].focus();
-    tamamla(kart, dosya, d);
-    Isa.isabet("Eline sağlık, kaydettim.");
+    kaydet.disabled = true;
+    Hafiza.ogren(sonuc, d);
+    hafizaGoster();
+    await tamamla(kart, dosya, d, { ...okuma, sonuc: { ...sonuc, notlar: [] } });
+    if (kart.className === "tamam") Isa.isabet("Eline sağlık, öğrendim.");
+    else Isa.durumSoyle();
   };
   kart.replaceChildren(
     el("div", { className: "eski", textContent: dosya.name }),
-    el("div", { className: "durum", textContent: "Emin olamadım. İşaretli alanları sayfaya bakıp düzelt, evrakta olmayanı boş bırak." }),
+    el("div", { className: "durum", textContent: geri ? "Adı düzelt. İsim değişikliğini hafızama alırım."
+      : "Emin olamadım. İşaretli alanları sayfaya bakıp düzelt, evrakta olmayanı boş bırak." }),
     el("div", { className: "duzelt" }, form, el("div", { className: "sayfalar", tabIndex: 0 },
       ...resimler.map((src, i) => el("img", { src, alt: `Sayfa ${i + 1}` })))));
 }
 
 const liste = document.getElementById("liste"), temizleDugme = document.getElementById("temizle");
 function kartSil(kart) {
-  kart.querySelectorAll("img").forEach(r => URL.revokeObjectURL(r.src));
+  resimSil(kart);
+  bekleyenler.delete(kart);
   kart.remove();
   dugmeGuncelle();
 }
@@ -638,6 +841,45 @@ function logoKur(logo) {
   logo.append(govde);
   return govde;
 }
+/* 3D süre ve yüzde. Yüzde, kuyruktaki bütün evrakların ortak ilerlemesidir. */
+const Sayac = (() => {
+  const G = { 0: "M10 0H30L40 10V54L30 64H10L0 54V10Z", 1: "M8 10L22 0V64", 2: "M0 10L10 0H30L40 10V24L0 56V64H42", 3: "M0 6L8 0H30L40 10V22L30 32H14M30 32L40 42V54L30 64H8L0 58",
+    4: "M30 64V0L0 44H42", 5: "M40 0H4V28H30L40 38V54L30 64H8L0 58", 6: "M36 4L30 0H10L0 10V54L10 64H30L40 54V40L30 30H0", 7: "M0 0H40V8L14 64",
+    8: "M10 0H30L40 10V22L30 32H10L0 22V10ZM10 32L0 42V54L10 64H30L40 54V42L30 32", 9: "M4 60L10 64H30L40 54V10L30 0H10L0 10V24L10 34H40", ":": "M4 15V25M4 41V51", "%": "M40 0L6 64M2 10H14M32 54H44" };
+  const en = h => h === ":" ? 24 : h === "1" ? 40 : 56;
+  const yaz = (m, x) => [...m].map(h => { const y = `<path d="${G[h]}" transform="translate(${x} 8)"/>`; x += en(h); return y; }).join("");
+  const kutu = document.getElementById("sayac"), KAT = 7;
+  kutu.innerHTML = Array.from({ length: KAT }, (_, n) => `<svg aria-hidden="true" class="${n === KAT - 1 ? "on" : ""}" style="--n:${n}" viewBox="0 0 560 118">
+    <g class="sure"></g><g class="yuzde"></g><path class="oluk" d="M4 102H556"/><path class="dolu" pathLength="100" d="M4 102H556"/></svg>`).join("");
+  let toplam = 0, biten = 0, simdi = 0, bas = 0, son = 0, saat, onceki = "";
+  function goster() {
+    const sn = Math.floor(((son || performance.now()) - (bas || performance.now())) / 1000), iki = n => String(n).padStart(2, "0");
+    const oran = toplam ? Math.min(100, Math.floor((biten + simdi) / toplam * 100)) : 0;
+    const sure = `${iki(Math.floor(sn / 60) % 100)}:${iki(sn % 60)}`, yuzde = "%" + oran;
+    if (onceki === sure + yuzde) return;
+    onceki = sure + yuzde;
+    const x = 556 - [...yuzde].reduce((t, h) => t + en(h), 0) + 12;
+    kutu.querySelectorAll(".sure").forEach(g => g.innerHTML = yaz(sure, 4));
+    kutu.querySelectorAll(".yuzde").forEach(g => g.innerHTML = yaz(yuzde, x));
+    kutu.style.setProperty("--oran", oran);
+    kutu.setAttribute("aria-valuenow", oran);
+    kutu.setAttribute("aria-valuetext", `${yuzde}, geçen süre ${sure}`);
+    kutu.title = `Geçen süre ${sure}, ${yuzde} bitti`;
+  }
+  goster();
+  return {
+    ekle() {
+      if (biten === toplam) { toplam = biten = simdi = son = 0; bas = performance.now(); clearInterval(saat); saat = setInterval(goster, 250); }
+      toplam++; goster();
+    },
+    ilerle(oran) { simdi = Math.min(oran, .99); goster(); },
+    bitir() {
+      biten++; simdi = 0;
+      if (biten === toplam) { son = performance.now(); clearInterval(saat); }
+      goster();
+    },
+  };
+})();
 /* İsa: kuyruğun durumunu söyler, okuma sürerken üzerinden tarama ışığı geçer, fareye göre derinlik kazanır.
    Yalnızca süs; aynı bilgi listede de yazar. */
 const Isa = (() => {
@@ -656,7 +898,7 @@ const Isa = (() => {
   const durumSoyle = () => {
     kok.classList.toggle("okuyor", kalan > 0);
     const bekleyen = liste.querySelectorAll(".kontrol").length;
-    soyle(kalan > 1 ? `Okuyorum, ${kalan} evrak kaldı…` : kalan ? "Okuyorum…"
+    soyle(!kalan && bekleyenler.size ? "Klasöre izin ver, kaydedeyim." : kalan > 1 ? `Okuyorum, ${kalan} evrak kaldı…` : kalan ? "Okuyorum…"
       : bekleyen ? `${bekleyen} evrakta sana ihtiyacım var.` : BOSTA);
   };
   const belir = () => { oynat(kisi, "belir"); oynat(disk, "belir"); oynat(govde, "kur"); };
@@ -673,7 +915,7 @@ const Isa = (() => {
     bitir(kart) {
       kalan--; durumSoyle();
       if (kart.className === "tamam") return isabet("Tam isabet, kaydettim!");
-      const m = { kontrol: "Şuna bir bakar mısın?", hata: "Bu dosyayı açamadım." }[kart.className];
+      const m = { bekler: "Klasöre izin ver, kaydedeyim.", kontrol: "Şuna bir bakar mısın?", hata: "Bu dosyayı açamadım." }[kart.className];
       if (m) soyle(m, 3500);
     },
   };
@@ -686,24 +928,58 @@ function ekle(dosyalar) {
     const kart = el("li", {}, el("div", { className: "eski", textContent: dosya.name }), durum);
     liste.prepend(kart);
     Isa.basla();
+    Sayac.ekle();
     sira = sira.then(async () => {
       try {
         if (!/\.pdf$/i.test(dosya.name)) throw new Error("Bu dosya PDF değil.");
         durum.textContent = "Okunuyor…";
-        const s = await pdfOku(dosya, n => durum.textContent = `Okunuyor… (${n} okuma bitti)`);
+        const s = await pdfOku(dosya, oran => { durum.textContent = `Okunuyor… %${Math.round(oran * 100)}`; Sayac.ilerle(oran); });
         const alanlar = Object.values(s.sonuc.alanlar);
-        if (alanlar.some(x => x.sorun)) duzelttir(kart, dosya, s);
-        else tamamla(kart, dosya, alanlar.map(x => x.deger), s.sonuc.notlar);
+        if (alanlar.some(x => x.sorun)) await duzelttir(kart, dosya, s);
+        else await tamamla(kart, dosya, alanlar.map(x => x.deger), s);
       } catch (h) {
         console.error(h);
         kart.className = "hata";
         durum.textContent = "Açılamadı: " + ({ InvalidPDFException: "PDF bozuk.", PasswordException: "PDF şifreli." }[h?.name] || h?.message || h);
         dugmeGuncelle();
       }
+      Sayac.bitir();
       Isa.bitir(kart);
     });
   }
 }
+const id = x => document.getElementById(x);
+function yerGoster() {
+  id("yer").textContent = Kayit.ad ? `${Kayit.ad} klasörü` : "İndirilenler";
+  id("izin-ver").hidden = !Kayit.bekliyor;
+  id("klasor-sec").hidden = !Kayit.var;
+  id("klasor-sec").textContent = Kayit.ad ? "Klasörü değiştir" : "Klasör seç";
+  id("klasor-birak").hidden = !Kayit.ad;
+}
+async function yerDegisti(is) {
+  try { await is(); } catch (h) { if (h.name !== "AbortError") console.error(h); }
+  yerGoster();
+  if (!Kayit.bekliyor) for (const kaydet of [...bekleyenler.values()]) await kaydet();
+  Isa.durumSoyle();
+}
+const izinVer = () => yerDegisti(() => Kayit.izinIste());
+id("izin-ver").onclick = izinVer;
+id("klasor-sec").onclick = () => yerDegisti(() => Kayit.sec());
+id("klasor-birak").onclick = () => yerDegisti(() => Kayit.birak());
+Kayit.hazir.then(yerGoster);
+
+function hafizaGoster() {
+  const l = Hafiza.liste(), TUR = { cikis: "çıkış ve aktarım", gelen: "yeni gelen", tutanak: "tutanak" };
+  id("hafiza-ac").textContent = `Hafıza (${l.length})`;
+  id("hafiza").replaceChildren(el("p", { textContent: l.length ? "Düzeltmelerinden öğrendiklerim. Yanlış öğrendiğimi silebilirsin."
+    : "Henüz bir şey öğrenmedim. Bir ismi elle düzelttiğinde burada görünür." }),
+    el("ul", {}, ...l.map(([k, x]) => el("li", {},
+      el("span", { textContent: x.deger ? `${x.ad}: ${x.eski ? x.eski + " → " : ""}${x.deger}` : `${x.ad}: ${TUR[x.tur]} evrakında yoksa sorma` }),
+      el("button", { type: "button", textContent: "Sil", onclick: () => { Hafiza.sil(k); hafizaGoster(); } })))));
+}
+id("hafiza-ac").onclick = () => { id("hafiza").hidden = !id("hafiza").hidden; id("hafiza-ac").setAttribute("aria-expanded", !id("hafiza").hidden); };
+hafizaGoster();
+
 const temaDugme = [...document.querySelectorAll("[name=tema]")], renkGirdi = [...document.querySelectorAll("[data-renk]")];
 function temaGoster() {
   const { secim, renk } = Tema.durum, k = Tema.karsitlik;
