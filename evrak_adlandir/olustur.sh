@@ -1,5 +1,5 @@
 #!/bin/sh
-# sablon.html ile OCR/PDF kütüphanelerini tek dosyada birleştirir: EVRAK_ADLANDIR.html
+# sablon.html ile OCR/PDF kütüphanelerini tek dosyada birleştirir: İSAYA TARA.html
 set -e
 burasi=$(cd "$(dirname "$0")" && pwd)
 gecici=$(mktemp -d); trap 'rm -rf "$gecici"' EXIT
@@ -24,6 +24,6 @@ const parca = {
   PDF_ISCI_B64: b64(oku("pdfjs-dist/build/pdf.worker.min.js")), OCR_ISCI_B64: b64(isci),
 };
 const html = fs.readFileSync(b + "/sablon.html", "utf8").replace(/\/\*(PDFJS|TESSERACT|PDF_ISCI_B64|OCR_ISCI_B64)\*\//g, (_, k) => parca[k]);
-fs.writeFileSync(b + "/EVRAK_ADLANDIR.html", html);
+fs.writeFileSync(b + "/İSAYA TARA.html", html);
 JS
-ls -la "$burasi/EVRAK_ADLANDIR.html"
+ls -la "$burasi/İSAYA TARA.html"

@@ -5,14 +5,18 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <!-- connect-src 'none': sayfa internete hiçbir şey gönderemez. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src blob:; img-src blob: data:; font-src data: blob:; style-src 'unsafe-inline'; connect-src 'none'">
-<title>Evrak Adlandır</title>
+<title>İSAYA TARA</title>
 <style>
 :root{--zemin:#f3f5f7;--kart:#fff;--yazi:#1c2630;--soluk:#5b6875;--cizgi:#ccd4dc;--ana:#0b5cab;--iyi:#1a7440;--dikkat:#a34700;--dikkat-zemin:#fff4e8}
 @media (prefers-color-scheme:dark){:root{--zemin:#12181e;--kart:#1c242c;--yazi:#e8edf2;--soluk:#a2afbb;--cizgi:#3a4651;--ana:#74b4f5;--iyi:#6fcf97;--dikkat:#ffb266;--dikkat-zemin:#33261a}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--zemin);color:var(--yazi);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
 main{max-width:1000px;margin:0 auto;padding:28px 20px 60px}
-h1{font-size:24px;margin:0 0 16px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:42px;margin-bottom:16px}
+h1{font-size:24px;margin:0}
+[hidden]{display:none!important}
+.not{color:var(--dikkat);font-size:14px;margin:0 0 8px}
+.dugmeler{display:flex;gap:8px;flex-wrap:wrap}
 #alan{display:block;border:2px dashed var(--ana);border-radius:10px;background:var(--kart);padding:52px 20px;text-align:center;cursor:pointer}
 #alan strong{display:block;font-size:21px}
 #alan span{color:var(--soluk)}
@@ -42,7 +46,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--ana);outline-of
 </head>
 <body>
 <main>
-<h1>Evrak Adlandır</h1>
+<header><h1>İSAYA TARA</h1><button type="button" id="temizle" hidden>Geçmişi temizle</button></header>
 <label id="alan"><input id="dosya" type="file" accept="application/pdf,.pdf" multiple>
 <strong>PDF'leri buraya sürükle</strong><span>veya seçmek için tıkla. Yeni adlı kopya İndirilenler klasörüne kaydedilir.</span></label>
 <ul id="liste" aria-live="polite"></ul>
@@ -53,63 +57,188 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--ana);outline-of
 <script type="text/plain" id="ocr-isci">/*OCR_ISCI_B64*/</script>
 <script>
 "use strict";
-// Bu dosyayı değiştirince olustur.sh çalıştır; EVRAK_ADLANDIR.html ondan üretilir.
-const ALANLAR = {
-  "İrsaliye No": /\b[A-Z]{3}20\d{11}\b/g,
-  "Talep No": /\b493\d{7}\b/g,
-  "SAP çıkış belgesi": /\b490\d{7}\b/g,
-  "SAP giriş belgesi": /\b50\d{8}\b/g,
-  "Açıklama": null,
+// Bu dosyayı değiştirince olustur.sh çalıştır; İSAYA TARA.html ondan üretilir.
+/* Ad sırası: irsaliye no, talep no, 351 belgesi, 101 belgesi, diğer hareketler,
+   411/415 belgesi, açıklama. Evrakta bulunmayan parça atlanır; 411/415 varsa sona Q_EKI gelir. */
+const ALANLAR = ["İrsaliye No", "Talep No", "351 belge no", "101 belge no", "Diğer belge no", "411/415 belge no", "Açıklama"];
+const Q_EKI = "Q_KALDIRMA_İŞLEMİ";
+
+const kat = m => m.toLocaleUpperCase("tr").replace(/[İŞĞÜÖÇÂÎ]/g, h => "ISGUOCAI"["İŞĞÜÖÇÂÎ".indexOf(h)]);
+const TURLER = {
+  belge: /MALZEME GIR|CIKIS BELGESI|ELGE NO ?\/|KAYIT TARIHI|ESL\.? ?ALAN|MALZEME TANIMI|FIS ?\/ ?IRS/g,
+  irsaliye: /OZELLESTIRME|SENARYO|TEMELIRSALIYE|IRSALIYE (TIPI|TARIHI|ZAMANI)|SEVK (TARIHI|ZAMANI)|ETTN|SAP BELGE|URUN TANIMI|E-IRSALIYE/g,
+  form: /STOK NAKIL|SIPARIS FORMU|TALEP (NO|EDEN|EDILEN)|ISTENEN|VERILEN|PROJE (KODU|ADI)/g,
 };
-const ETIKET = /(alep|elge|rsaliye)\s*no/i;
-const ACIKLAMA = /^[^\p{L}\d]*A[çc][ıi]klama[^\p{L}\d]+(.+)$/iu;
+function turBul(metinler) {
+  const m = kat(metinler.join("\n"));
+  const [tur, puan] = Object.entries(TURLER).map(([t, d]) => [t, new Set(m.match(d)).size]).sort((a, b) => b[1] - a[1])[0];
+  return puan >= 2 ? tur : null;
+}
 
 function temizle(m) {
   return m.replace(/[\\/:*?"<>|\x00-\x1f]+/g, " ").trim();
 }
 function aciklamaDuzenle(m) {
-  return temizle(m).replace(/^(\d{2}(?:\.[\p{L}\d_]+)+)\s+/u, "$1.")
-    .replace(/\s+/g, "_").replace(/^[._]+|[._]+$/g, "");
+  return temizle(m).replace(/^[^\p{L}\d]+|[^\p{L}\d)]+$/gu, "")
+    .replace(/^(\d{2}(?:\.[\p{L}\d_]+)+)\s+/u, "$1.").replace(/\s+/g, "_");
 }
-/* OCR, irsaliye serisinin harflerini (AAA) bazen AAR gibi okuyor. Her harf için
-   okumaların yarısından fazlası aynıysa o harf esas alınır; rakamlara dokunulmaz. */
-function seriDuzelt(m) {
+// OCR'ın rakam yerine koyduğu harfler. En az 8 gerçek rakam yoksa numara sayılmaz.
+const RK = "[\\dOoQDIl|SBZ]";
+const rakam = m => m.replace(/[OoQD]/g, "0").replace(/[Il|]/g, "1").replace(/S/g, "5").replace(/B/g, "8").replace(/Z/g, "2");
+function onHane(m) {
+  const e = m.replace(/\s/g, "").match(new RegExp(`^[^\\p{L}\\d]*(${RK}{10})(?:(?!\\d)|(?=.?20\\d\\d(?!\\d)))`, "u"));   // arkadan yıl gelebilir, "/" okunmamış olsa da
+  return e && e[1].replace(/\D/g, "").length >= 8 ? rakam(e[1]) : null;
+}
+const IRSALIYE = new RegExp(`(?<![A-Z\\d])([A-Z4]{3})(2[0O]\\d\\d${RK}{9})(?![A-Z\\d])`, "g");
+
+/* Oy sandığı: değer -> kaç okumada görüldü. */
+const oyVer = (m, d, n = 1) => { if (d) m.set(d, (m.get(d) || 0) + n); };
+const birlestir = (...ms) => { const y = new Map(); for (const m of ms) for (const [d, n] of m) oyVer(y, d, n); return y; };
+const sirala = m => [...m].sort((a, b) => b[1] - a[1]);
+/* Hep aynı okunduysa 2, aykırı okuma varsa en az 3 oy ve aykırıların 2 katı gerekir. */
+function guvenli(m) {
+  const s = sirala(m), ilk = s[0]?.[1] || 0, aykiri = s.slice(1).reduce((t, x) => t + x[1], 0);
+  return aykiri ? ilk >= 3 && ilk >= 2 * aykiri : ilk >= 2;
+}
+const birinci = m => sirala(m)[0]?.[0] || "";
+function karar(m) {
+  const s = sirala(m);
+  return { deger: birinci(m), sorun: guvenli(m) ? "" : !s.length ? "Okunamadı"
+    : s.length > 1 ? "Farklı okundu: " + s.map(x => x[0]).join(", ") : "Yalnızca bir kez okundu, kontrol et" };
+}
+/* Numaranın asıl yeri (ana) ile tekrar edildiği yer (yan). Asıl yer zayıfsa ikisi birlikte sayılır. */
+function ikili(ana, yan, farkOlabilir) {
+  if (!guvenli(ana)) return karar(birlestir(ana, yan));
+  if (!farkOlabilir && guvenli(yan) && birinci(yan) !== birinci(ana))
+    return { deger: birinci(ana), sorun: `Sayfalar uyuşmuyor: ${birinci(ana)}, ${birinci(yan)}` };
+  return karar(new Map([[birinci(ana), 2]]));
+}
+/* Aynı türden iki sayfada net ama farklı numara: PDF'e iki ayrı evrak karışmış. */
+function karisikMi(sayfalar, k) {
+  const d = [...new Set(sayfalar.filter(s => guvenli(s[k])).map(s => birinci(s[k])))];
+  return d.length > 1 ? "Birden fazla evrak var: " + d.join(", ") : "";
+}
+/* İrsaliye serisinin harfleri (AAA) bazen AAR gibi okunuyor. Her harf için okumaların
+   yarısından fazlası aynıysa o harf esas alınır; rakamlara dokunulmaz. */
+function seriBul(m) {
   const hepsi = [...m].flatMap(([d, n]) => Array(n).fill(d));
   let seri = "";
   for (let i = 0; i < 3; i++) {
     const harf = hepsi.map(d => d[i]).find((h, _, t) => t.filter(x => x === h).length * 2 > t.length);
-    if (!harf) return m;
+    if (!harf) return null;
     seri += harf;
   }
+  return seri;
+}
+const seriUygula = (m, seri) => {
   const y = new Map();
-  for (const d of hepsi) y.set(seri + d.slice(3), (y.get(seri + d.slice(3)) || 0) + 1);
+  for (const [d, n] of m) oyVer(y, seri ? seri + d.slice(3) : d, n);
+  return y;
+};
+/* İ/I, Ü/U, O/0 farkı ayrı değer sayılmaz; en çok görülen yazım seçilir. */
+function yazimBirlestir(m) {
+  const grup = new Map();
+  for (const [d, n] of m) {
+    const k = kat(d).replace(/[^A-Z\d]/g, "").replace(/O/g, "0").replace(/I/g, "1");
+    if (!grup.has(k)) grup.set(k, new Map());
+    oyVer(grup.get(k), d, n);
+  }
+  const y = new Map();
+  for (const g of grup.values()) oyVer(y, birinci(g), [...g.values()].reduce((a, b) => a + b));
   return y;
 }
-/* Her alan için {deger, sorun} döndürür. Aykırı okuma varsa değer ancak en az 3 kez
-   ve aykırıların toplamının en az 3 katı okunduysa kabul edilir. */
-function coz(metinler) {
-  const say = Object.fromEntries(Object.keys(ALANLAR).map(a => [a, new Map()]));
-  const ekle = (a, d) => d && say[a].set(d, (say[a].get(d) || 0) + 1);
-  for (const satir of metinler.join("\n").split(/\r?\n/)) {
-    if (ETIKET.test(satir))
-      for (const [a, desen] of Object.entries(ALANLAR))
-        if (desen) for (const d of satir.match(desen) || []) ekle(a, d);
-    const e = satir.match(ACIKLAMA);
-    if (e) ekle("Açıklama", aciklamaDuzenle(e[1]));
+
+function sayfaCoz(metinler) {
+  const o = { tur: turBul(metinler), irsaliye: new Map(), talep: new Map(), sapNo: new Map(), belgeNo: new Map(), hareket: new Map(), aciklama: new Map() };
+  o.bos = metinler.every(m => (m.match(/[\p{L}\d]{3,}/gu) || []).length < 5);
+  if (!o.tur) return o;
+  for (const metin of metinler) {
+    // Aynı okumada tekrar eden değer tek oy sayılır.
+    const bu = { irsaliye: new Set(), talep: new Set(), sapNo: new Set(), belgeNo: new Set(), aciklama: new Set() };
+    const yedek = new Set();
+    for (const satir of metin.split(/\r?\n/)) {
+      const K = kat(satir), sonra = d => { const e = K.match(d); return e && onHane(K.slice(e.index + e[0].length)); };
+      for (const e of K.matchAll(IRSALIYE)) bu.irsaliye.add(e[1].replace(/4/g, "A") + rakam(e[2]));
+      if (o.tur === "form") {
+        bu.talep.add(sonra(/ALEP N[O0][^\d]{0,3}/));
+        for (const e of K.matchAll(/(?<!\d)49\d{8}(?!\d)/g)) yedek.add(e[0]);
+      } else if (o.tur === "irsaliye") {
+        bu.sapNo.add(sonra(/(ELGE|SAP.{0,8}) N[O0][^\d]{0,3}/));
+      } else {
+        const e = K.match(new RegExp(`(?<!\\d)(${RK}{10})\\s*[/|]\\s*20\\d\\d`));
+        bu.belgeNo.add(e ? onHane(e[1]) : sonra(/ELGE N[O0].{0,3}ILI\W*/));
+        const fis = sonra(/RSALIYE N[O0][^\d]{0,3}/);
+        if (fis?.startsWith("49")) bu.talep.add(fis);
+        const a = satir.match(/^.{0,4}[çc][ıi]klama[^\p{L}\d]+(.+)$/iu);
+        if (a) bu.aciklama.add(aciklamaDuzenle(a[1]));
+        // "... 7055 D010 C 351": üretim yeri, depo, G/Ç, hareket türü
+        const h = K.match(/(?<!\S)\d{4}\s+(?:\S{4}\s+)?(?:\S{1,2}\s+)?(351|101|411|415)(?!\d)/)
+          || K.match(/(?<!\S)\d{4}\s+\S{4}\s+[GC6]\s+(\d{3})(?!\d)/);
+        if (h) oyVer(o.hareket, h[1]);
+      }
+    }
+    bu.talep.delete(null);
+    if (!bu.talep.size) for (const d of yedek) bu.talep.add(d);
+    for (const [k, k2] of Object.entries(bu)) for (const d of k2) oyVer(o[k], d);
   }
-  say["İrsaliye No"] = seriDuzelt(say["İrsaliye No"]);
-  const sonuc = {};
-  for (const [a, m] of Object.entries(say)) {
-    const s = [...m].sort((x, y) => y[1] - x[1]);
-    const ilk = s[0]?.[1] || 0, aykiri = s.slice(1).reduce((t, x) => t + x[1], 0);
-    let sorun = "";
-    if (!s.length) sorun = "Okunamadı";
-    else if (aykiri && (ilk < 3 || ilk < 3 * aykiri)) sorun = "Farklı okundu: " + s.map(x => x[0]).join(", ");
-    else if (ilk < 2) sorun = "Yalnızca bir kez okundu, kontrol et";
-    sonuc[a] = { deger: s.length ? s[0][0] : "", sorun };
-  }
-  return sonuc;
+  return o;
 }
+
+/* sayfalar: her sayfanın OCR metinleri. {alanlar: {ad: {deger, sorun}}, notlar} döndürür. */
+function coz(sayfalar) {
+  const hepsi = sayfalar.map(sayfaCoz), turden = t => hepsi.filter(s => s.tur === t);
+  const topla = (l, k) => birlestir(...l.map(s => s[k]));
+  const irs = turden("irsaliye"), form = turden("form"), belge = turden("belge");
+  const alan = Object.fromEntries(ALANLAR.map(a => [a, { deger: "", sorun: "" }]));
+  const taninmayan = hepsi.flatMap((s, i) => s.tur || s.bos ? [] : [i + 1]);
+
+  const seri = seriBul(topla(hepsi, "irsaliye"));
+  const irsAna = seriUygula(topla(irs, "irsaliye"), seri), irsYan = seriUygula(topla(belge, "irsaliye"), seri);
+  if (irs.length || irsYan.size) alan["İrsaliye No"] = ikili(irsAna, irsYan);
+  else if (taninmayan.length) alan["İrsaliye No"].sorun = `Sayfa ${taninmayan.join(", ")} tanınamadı. İrsaliye yoksa boş bırak`;
+
+  const sapNo = topla(irs, "sapNo");
+  const kume = { "351": [], "101": [], diger: [], q: [] };
+  for (const s of belge) {
+    let no = karar(s.belgeNo);
+    if (no.sorun && no.deger && s.belgeNo.size === 1 && sapNo.has(no.deger)) no = { deger: no.deger, sorun: "" };
+    const h = birinci(s.hareket);
+    let yer = h === "351" || h === "101" ? h : h === "411" || h === "415" ? "q" : h ? "diger" : null;
+    if (yer && !guvenli(s.hareket) && !(yer === "351" && sapNo.has(no.deger)) && !(yer === "101" && no.deger.startsWith("50")))
+      no.sorun ||= "Hareket türü net okunamadı, kontrol et";
+    if (!yer) {
+      yer = no.deger.startsWith("50") ? "101" : "351";
+      if (yer === "351" && !sapNo.has(no.deger)) no.sorun ||= "Hareket türü okunamadı, kontrol et";
+    }
+    // Aynı belgenin devam sayfası
+    const ayni = kume[yer].find(x => x.deger === no.deger);
+    if (!ayni) kume[yer].push(no); else if (!no.sorun) ayni.sorun = "";
+  }
+  const tek = l => l.length < 2 ? l[0] : { deger: l[0].deger, sorun: "Birden fazla belge var: " + l.map(x => x.deger || "?").join(", ") };
+  const cok = l => ({ deger: l.map(x => x.deger).join("-"), sorun: l.map(x => x.sorun).filter(Boolean).join("; ") });
+  for (const k of ["351", "101"]) {
+    if (kume[k].length) alan[k + " belge no"] = tek(kume[k]);
+    else if (irs.length) alan[k + " belge no"].sorun = "Bu sayfa bulunamadı. Evrakta yoksa boş bırak";
+  }
+  const c = alan["351 belge no"];
+  if (!c.sorun && c.deger && guvenli(sapNo) && birinci(sapNo) !== c.deger)
+    c.sorun = `İrsaliyedeki SAP belge no farklı: ${birinci(sapNo)}`;
+  if (kume.diger.length) alan["Diğer belge no"] = cok(kume.diger);
+  if (kume.q.length) alan["411/415 belge no"] = cok(kume.q);
+  if (!belge.length && !irs.length) alan["351 belge no"].sorun = "Giriş/çıkış belgesi bulunamadı";
+
+  // Fiş no alanına bazen talep no yerine başka şey yazılıyor; formdaki numara esastır.
+  const talepYan = birlestir(...belge.map(s => s.talep));
+  alan["Talep No"] = ikili(topla(form, "talep"), talepYan, true);
+  alan["Talep No"].sorun ||= karisikMi(form, "talep");
+
+  // Q kaldırma belgesinin açıklaması farklı olabilir; önce diğerlerine bakılır.
+  const qMu = s => ["411", "415"].includes(birinci(s.hareket));
+  const aAna = yazimBirlestir(topla(belge.filter(s => !qMu(s)), "aciklama"));
+  alan["Açıklama"] = karar(aAna.size ? aAna : yazimBirlestir(topla(belge, "aciklama")));
+  return { alanlar: alan, notlar: taninmayan.length ? `Sayfa ${taninmayan.join(", ")} tanınamadı, ada katılmadı.` : "" };
+}
+const adYap = d => [...d, d[5] && Q_EKI].filter(Boolean).join("-") + ".pdf";
 
 const parcaUrl = id => {
   const b = Uint8Array.from(atob(document.getElementById(id).textContent), c => c.charCodeAt(0));
@@ -135,12 +264,28 @@ function motorAl() {
   })()]);
 }
 
-async function ciz(sayfa, dpi, ters) {
-  const v = sayfa.getViewport({ scale: dpi / 72, rotation: (sayfa.rotate + (ters ? 180 : 0)) % 360 });
+const TAM = [0, 0, 1, 1];
+// Numaraların bulunduğu bölgeler: [sol, üst, sağ, alt], sayfaya oranla.
+const BOLGE = {
+  belge: [[0, .05, 1, .34]], form: [[0, .08, 1, .36]],
+  irsaliye: [[.55, .2, 1, .46], [0, .62, 1, .84]],
+};
+async function ciz(sayfa, dpi, don, [x1, y1, x2, y2] = TAM, murekkepSil = false) {
+  const scale = dpi / 72, rotation = (sayfa.rotate + don) % 360, v = sayfa.getViewport({ scale, rotation });
   const t = document.createElement("canvas");
-  t.width = Math.round(v.width); t.height = Math.round(v.height);
+  t.width = Math.round(v.width * (x2 - x1)); t.height = Math.round(v.height * (y2 - y1));
+  const c = t.getContext("2d", { willReadFrequently: murekkepSil });
   // "print": pencere simge durumundayken de çizim durmaz.
-  await sayfa.render({ canvasContext: t.getContext("2d"), viewport: v, intent: "print" }).promise;
+  await sayfa.render({
+    canvasContext: c, intent: "print",
+    viewport: sayfa.getViewport({ scale, rotation, offsetX: -v.width * x1, offsetY: -v.height * y1 }),
+  }).promise;
+  if (murekkepSil) {      // renkli imza ve kaşeyi beyaza çevir
+    const g = c.getImageData(0, 0, t.width, t.height), d = g.data;
+    for (let i = 0; i < d.length; i += 4)
+      if (Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]) > 70) d[i] = d[i + 1] = d[i + 2] = 255;
+    c.putImageData(g, 0, 0);
+  }
   return t;
 }
 const blobYap = (t, tur) => new Promise(r => t.toBlob(r, tur, 0.8));
@@ -150,33 +295,40 @@ async function pdfOku(dosya, bildir) {
   const pdf = await pdfjsLib.getDocument({ data: await dosya.arrayBuffer(), isEvalSupported: false }).promise;
   try {
     const sayfalar = [];
-    for (let i = 1; i <= pdf.numPages; i++) sayfalar.push({ s: await pdf.getPage(i), ters: false, metin: [] });
+    for (let i = 1; i <= pdf.numPages; i++) sayfalar.push({ s: await pdf.getPage(i), don: 0, metin: [] });
     let biten = 0;
-    const oku = async (p, dpi, ters) => {
-      const t = await ciz(p.s, dpi, ters), b = await blobYap(t, "image/png");
+    const oku = async (p, dpi, don = p.don, bolge, sil) => {
+      const t = await ciz(p.s, dpi, don, bolge, sil), b = await blobYap(t, "image/png");
       t.width = t.height = 0;
       const { data } = await havuz.addJob("recognize", b, { rotateAuto: true });
       bildir(++biten);
       return data.text;
     };
-    const tanidik = m => m.some(x => x.split("\n").some(s => ETIKET.test(s) || ACIKLAMA.test(s)));
     await Promise.all(sayfalar.map(async p => {
-      p.metin = await Promise.all([200, 300].map(d => oku(p, d, false)));
-      if (!tanidik(p.metin)) {            // sayfa baş aşağı taranmış olabilir
-        const m = await Promise.all([200, 300].map(d => oku(p, d, true)));
-        if (tanidik(m)) { p.metin = m; p.ters = true; }
+      p.metin = await Promise.all([200, 300].map(d => oku(p, d)));
+      if (turBul(p.metin) || sayfaCoz(p.metin).bos) return;
+      for (const don of [180, 90, 270]) {      // sayfa ters veya yan taranmış olabilir
+        const m = await oku(p, 200, don);
+        if (turBul([m])) { p.don = don; p.metin = [m, await oku(p, 300)]; return; }
       }
     }));
-    const hepsi = () => coz(sayfalar.flatMap(p => p.metin));
-    let sonuc = hepsi();
-    if (Object.values(sonuc).some(x => x.sorun)) {   // bir kez daha, başka çözünürlükte
-      await Promise.all(sayfalar.map(async p => p.metin.push(await oku(p, 250, p.ters))));
-      sonuc = hepsi();
+    const sonucAl = () => coz(sayfalar.map(p => p.metin));
+    const sorunlu = s => Object.values(s.alanlar).some(x => x.sorun);
+    let sonuc = sonucAl();
+    // Emin değilse sormadan önce: imzasız hâli ve yalnızca numara bölgesi büyütülerek, sonra bir kez daha.
+    const turlar = [
+      p => [oku(p, 250, p.don, TAM, true), ...(BOLGE[turBul(p.metin)] || []).map(b => oku(p, 400, p.don, b, true))],
+      p => [oku(p, 350), ...(BOLGE[turBul(p.metin)] || []).map(b => oku(p, 300, p.don, b))],
+    ];
+    for (const tur of turlar) {
+      if (!sorunlu(sonuc)) break;
+      await Promise.all(sayfalar.map(async p => p.metin.push(...await Promise.all(tur(p)))));
+      sonuc = sonucAl();
     }
     const resimler = [];
-    if (Object.values(sonuc).some(x => x.sorun))
+    if (sorunlu(sonuc))
       for (const p of sayfalar) {
-        const t = await ciz(p.s, 130, p.ters);
+        const t = await ciz(p.s, 130, p.don);
         resimler.push(URL.createObjectURL(await blobYap(t, "image/jpeg")));
         t.width = t.height = 0;
       }
@@ -194,58 +346,71 @@ function indir(dosya, ad) {
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
-function tamamla(kart, dosya, degerler) {
-  const ad = degerler.join("-") + ".pdf";
+function tamamla(kart, dosya, degerler, notlar) {
+  const ad = adYap(degerler);
   kart.className = "tamam";
   kart.querySelectorAll("img").forEach(r => URL.revokeObjectURL(r.src));
   kart.replaceChildren(
     el("div", { className: "eski", textContent: dosya.name }),
     el("div", { className: "durum", textContent: "Kaydedildi" }),
     el("div", { className: "yeni", textContent: ad }),
+    ...(notlar ? [el("p", { className: "not", textContent: notlar })] : []),
     el("button", { type: "button", textContent: "Tekrar indir", onclick: () => indir(dosya, ad) }));
   indir(dosya, ad);
+  dugmeGuncelle();
 }
 function duzelttir(kart, dosya, { sonuc, resimler }) {
   kart.className = "kontrol";
   const girdiler = [], form = el("form");
-  for (const [a, { deger, sorun }] of Object.entries(sonuc)) {
-    const g = el("input", { value: deger, required: true, autocomplete: "off", spellcheck: false });
+  for (const [a, { deger, sorun }] of Object.entries(sonuc.alanlar)) {
+    const g = el("input", { value: deger, autocomplete: "off", spellcheck: false });
     girdiler.push(g);
     form.append(el("label", { className: sorun ? "supheli" : "" }, a, g, ...(sorun ? [el("small", { textContent: sorun })] : [])));
   }
-  form.append(el("button", { className: "ana", textContent: "Bu adla kaydet" }));
+  form.append(el("div", { className: "dugmeler" }, el("button", { className: "ana", textContent: "Bu adla kaydet" }),
+    el("button", { type: "button", textContent: "Vazgeç", onclick: () => kartSil(kart) })));
   form.onsubmit = o => {
     o.preventDefault();
-    const d = girdiler.map((g, i) => i < 4 ? temizle(g.value).replace(/\s+/g, "") : aciklamaDuzenle(g.value));
-    const bos = d.findIndex(x => !x);
-    if (bos >= 0) return girdiler[bos].focus();
+    const d = girdiler.map((g, i) => i < 6 ? temizle(g.value).replace(/\s+/g, "") : aciklamaDuzenle(g.value));
+    if (!d.some(Boolean)) return girdiler[0].focus();
     tamamla(kart, dosya, d);
   };
   kart.replaceChildren(
     el("div", { className: "eski", textContent: dosya.name }),
-    el("div", { className: "durum", textContent: "Emin olamadım. İşaretli alanları sayfaya bakıp düzelt." }),
+    el("div", { className: "durum", textContent: "Emin olamadım. İşaretli alanları sayfaya bakıp düzelt, evrakta olmayanı boş bırak." }),
     el("div", { className: "duzelt" }, form, el("div", { className: "sayfalar", tabIndex: 0 },
       ...resimler.map((src, i) => el("img", { src, alt: `Sayfa ${i + 1}` })))));
 }
+
+const liste = document.getElementById("liste"), temizleDugme = document.getElementById("temizle");
+function kartSil(kart) {
+  kart.querySelectorAll("img").forEach(r => URL.revokeObjectURL(r.src));
+  kart.remove();
+  dugmeGuncelle();
+}
+function dugmeGuncelle() { temizleDugme.hidden = !liste.querySelector(".tamam,.hata"); }
+// Yalnızca bitenleri siler; okunan ve düzeltme bekleyen evraklar kalır.
+temizleDugme.onclick = () => liste.querySelectorAll(".tamam,.hata").forEach(kartSil);
 
 let sira = Promise.resolve();
 function ekle(dosyalar) {
   for (const dosya of dosyalar) {
     const durum = el("div", { className: "durum", textContent: "Sırada" });
     const kart = el("li", {}, el("div", { className: "eski", textContent: dosya.name }), durum);
-    document.getElementById("liste").prepend(kart);
+    liste.prepend(kart);
     sira = sira.then(async () => {
       try {
         if (!/\.pdf$/i.test(dosya.name)) throw new Error("Bu dosya PDF değil.");
         durum.textContent = "Okunuyor…";
         const s = await pdfOku(dosya, n => durum.textContent = `Okunuyor… (${n} okuma bitti)`);
-        const alanlar = Object.values(s.sonuc);
+        const alanlar = Object.values(s.sonuc.alanlar);
         if (alanlar.some(x => x.sorun)) duzelttir(kart, dosya, s);
-        else tamamla(kart, dosya, alanlar.map(x => x.deger));
+        else tamamla(kart, dosya, alanlar.map(x => x.deger), s.sonuc.notlar);
       } catch (h) {
         console.error(h);
         kart.className = "hata";
         durum.textContent = "Açılamadı: " + ({ InvalidPDFException: "PDF bozuk.", PasswordException: "PDF şifreli." }[h?.name] || h?.message || h);
+        dugmeGuncelle();
       }
     });
   }
