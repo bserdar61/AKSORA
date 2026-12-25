@@ -610,72 +610,89 @@ End Sub
 ' Gecmis (_IRS_GECMIS): her bononun son tamamlanan adimi; yarim kalan kaldigi yerden surer,
 ' kaydedilmis bir adim asla tekrar kaydedilmez.
 '==========================================================
-Public Sub AKSORA_IRSALIYE_AC()
-    Dim ses As Object, hata As String, bono As String, r As Long, k As Long
+' Sayfadaki BASLAT dugmesi cagirir (modAKSORA_ANALIZ: IRSALIYE sayfasi).
+' hedefG / aliciG / tcG bos olabilir: hafizadan gelir. Donus: True = bono tamamlandi.
+Public Function IRS_CALISTIR(ByVal bono As String, ByVal hedefG As String, ByVal aliciG As String, _
+    ByVal soforG As String, ByVal tcG As String, ByVal plakaG As String) As Boolean
+    Dim ses As Object, hata As String, r As Long, k As Long
     Dim hedef As String, alici As String, depo As String, sofor As String, tc As String, plaka As String
     Dim durum As String, cikis As String, irsNo As String, giris As String, kalem As Long, t As String
     Dim deneme As Boolean, wsH As Worksheet, wsG As Worksheet, hr As Long
-    If AKSORA_V11_MESGUL Or AKSORA_V13_GECIS Or AKSORA_V13_ACILIS Or AKSORA_ATIL_CALISIYOR Then Exit Sub
+    If AKSORA_V11_MESGUL Or AKSORA_V13_GECIS Or AKSORA_V13_ACILIS Or AKSORA_ATIL_CALISIYOR Then Exit Function
     On Error GoTo Hata
-    bono = IRS_SOR("Bono numarasýný yaz (4910...):", "")
-    If Len(bono) = 0 Then Exit Sub
-    bono = Replace(bono, " ", "")
+    bono = Replace(Trim$(bono), " ", "")
     If Not bono Like "##########" Then
         MsgBox "Bono numarasý 10 haneli olmalý (ör. 4910024535).", vbExclamation, "AKSORA | ÝRSALÝYE"
-        Exit Sub
+        Exit Function
     End If
     Set wsH = IRS_SAYFA(IRS_HAFIZA, Array("Hedef", "Alýcý", "Depo", "Son þoför", "Son TC", "Son plaka"))
     Set wsG = IRS_SAYFA(IRS_GECMIS, Array("Tarih", "Bono", "Hedef", "Kalem", "Çýkýþ belgesi", "Ýrsaliye no", "Giriþ belgesi", "Durum", "Þoför", "Plaka"))
     deneme = (CLng(Val(CStr(wsH.Range("H1").Value2))) < IRS_DENEME_SAYI)
-    Set ses = SAP_SESSION_AL("CDP", hata)
-    If ses Is Nothing Then
-        MsgBox "SAP (CDP) oturumu bulunamadý." & vbCrLf & hata, vbExclamation, "AKSORA | ÝRSALÝYE"
-        Exit Sub
-    End If
     r = IRS_GECMIS_BUL(wsG, bono)
     If r > 0 Then
         durum = CStr(wsG.Cells(r, 8).Value2)
         If durum = "TAMAM" Then
             MsgBox "Bu bono daha önce tamamlanmýþ." & vbCrLf & "Çýkýþ: " & wsG.Cells(r, 5).Value2 & "   Ýrsaliye: " & wsG.Cells(r, 6).Value2 & "   Giriþ: " & wsG.Cells(r, 7).Value2, vbInformation, "AKSORA | ÝRSALÝYE"
-            Exit Sub
+            Exit Function
         End If
+    End If
+    Set ses = SAP_SESSION_AL("CDP", hata)
+    If ses Is Nothing Then
+        MsgBox "SAP (CDP) oturumu bulunamadý." & vbCrLf & hata, vbExclamation, "AKSORA | ÝRSALÝYE"
+        Exit Function
+    End If
+    If r > 0 Then
         If MsgBox("Bu bono yarým kalmýþ. Son tamamlanan adým: " & IRS_ADIM_ADI(durum) & vbCrLf & vbCrLf & _
-            "Kaldýðý yerden devam edilsin mi? (Tamamlanmýþ adýmlar tekrar yapýlmaz.)", vbYesNo + vbQuestion, "AKSORA | ÝRSALÝYE") <> vbYes Then Exit Sub
+            "Kaldýðý yerden devam edilsin mi? (Tamamlanmýþ adýmlar tekrar yapýlmaz.)", vbYesNo + vbQuestion, "AKSORA | ÝRSALÝYE") <> vbYes Then Exit Function
         hedef = CStr(wsG.Cells(r, 3).Value2): kalem = CLng(Val(CStr(wsG.Cells(r, 4).Value2)))
         cikis = CStr(wsG.Cells(r, 5).Value2): irsNo = CStr(wsG.Cells(r, 6).Value2): giris = CStr(wsG.Cells(r, 7).Value2)
         sofor = CStr(wsG.Cells(r, 9).Value2): plaka = CStr(wsG.Cells(r, 10).Value2)
         hr = IRS_HEDEF_BUL(wsH, hedef)
         If hr > 0 Then alici = CStr(wsH.Cells(hr, 2).Value2): tc = CStr(wsH.Cells(hr, 5).Value2)
+        If Len(aliciG) > 0 Then alici = IRS_BUYUK(aliciG)
         If Len(alici) = 0 Then
-            alici = IRS_SOR("Alýcý (ör. N.ÖZTÜRK):", "")
-            If Len(alici) = 0 Then Exit Sub
+            MsgBox "Bu hedefin alýcýsý hafýzada yok: sayfada 'Talep eden kiþi' alanýný doldur.", vbExclamation, "AKSORA | ÝRSALÝYE"
+            Exit Function
         End If
-        ' Kaydet'e basilip belge no okunamamis adimlar: kullanici SAP'de kontrol eder.
         If Right$(durum, 1) = "?" Then
             durum = IRS_YARIM_COZ(wsG, r, durum)
-            If Len(durum) = 0 Then Exit Sub
+            If Len(durum) = 0 Then Exit Function
             cikis = CStr(wsG.Cells(r, 5).Value2): giris = CStr(wsG.Cells(r, 7).Value2)
         End If
         If IRS_ADIM_NO(durum) < IRS_ADIM_NO("IRSALIYE") Then
-            If Not IRS_SURUCU_SOR(sofor, tc, plaka) Then Exit Sub
+            If Len(soforG) > 0 Then sofor = soforG
+            If Len(plakaG) > 0 Then plaka = plakaG
+            If Not IRS_SURUCU_DOGRULA(sofor, tcG, tc, plaka) Then Exit Function
             IRS_YAZ wsG, r, 9, sofor: IRS_YAZ wsG, r, 10, plaka
+            If hr > 0 Then IRS_YAZ wsH, hr, 5, tc
         End If
     Else
+        sofor = soforG: plaka = plakaG
+        If Len(sofor) = 0 Or Len(plakaG) = 0 Then
+            MsgBox "Þoför adý soyadý ve plaka gerekli.", vbExclamation, "AKSORA | ÝRSALÝYE"
+            Exit Function
+        End If
         Application.StatusBar = "AKSORA: bono okunuyor (ME29N)..."
         IRS_ME29N_AC ses, bono
         depo = IRS_DEPO_OKU(ses)
         IRS_GERI ses
-        hr = IRS_HEDEF_SEC(wsH, depo)
-        If hr = 0 Then Exit Sub
+        Application.StatusBar = False
+        If Len(hedefG) > 0 Then
+            hr = IRS_HEDEF_YAZILI(wsH, IRS_BUYUK(hedefG), aliciG, depo)
+        Else
+            hr = IRS_HEDEF_SEC(wsH, depo)
+        End If
+        If hr = 0 Then Exit Function
+        If Len(aliciG) > 0 Then IRS_YAZ wsH, hr, 2, IRS_BUYUK(aliciG)
         hedef = CStr(wsH.Cells(hr, 1).Value2): alici = CStr(wsH.Cells(hr, 2).Value2)
-        sofor = CStr(wsH.Cells(hr, 4).Value2): tc = CStr(wsH.Cells(hr, 5).Value2): plaka = CStr(wsH.Cells(hr, 6).Value2)
-        If Not IRS_SURUCU_SOR(sofor, tc, plaka) Then Exit Sub
+        tc = CStr(wsH.Cells(hr, 5).Value2)
+        If Not IRS_SURUCU_DOGRULA(sofor, tcG, tc, plaka) Then Exit Function
         t = "Bono:  " & bono & vbCrLf & "Hedef:  " & hedef & IIf(Len(depo) > 0, "   (depo " & depo & ")", "") & vbCrLf & _
-            "Alýcý:  " & alici & vbCrLf & "Þoför:  " & sofor & vbCrLf & "TC:  " & IRS_MASKE(tc) & vbCrLf & "Plaka:  " & plaka & vbCrLf & vbCrLf & _
+            "Talep eden (alýcý):  " & alici & vbCrLf & "Þoför:  " & sofor & vbCrLf & "TC:  " & IRS_MASKE(tc) & vbCrLf & "Plaka:  " & plaka & vbCrLf & vbCrLf & _
             "AKSORA þunlarý yapacak:" & vbCrLf & "1) ME29N bono onayý   2) ZMC114 form çýktýsý" & vbCrLf & _
             "3) MIGO çýkýþ + çýktý   4) E-irsaliye (2 kopyayý sen basacaksýn)" & vbCrLf & "5) MIGO giriþ + çýktý" & vbCrLf & vbCrLf & _
             IIf(deneme, "Deneme dönemi: her Kaydet'ten önce ekraný sana gösterip soracak." & vbCrLf & vbCrLf, "") & "Onaylýyor musun?"
-        If MsgBox(t, vbYesNo + vbQuestion + vbDefaultButton2, "AKSORA | ÝRSALÝYE – ONAY") <> vbYes Then Exit Sub
+        If MsgBox(t, vbYesNo + vbQuestion + vbDefaultButton2, "AKSORA | ÝRSALÝYE – ONAY") <> vbYes Then Exit Function
         IRS_YAZ wsH, hr, 4, sofor: IRS_YAZ wsH, hr, 5, tc: IRS_YAZ wsH, hr, 6, plaka
         r = wsG.Cells(wsG.Rows.Count, 2).End(xlUp).Row + 1
         IRS_YAZ wsG, r, 1, Format$(Now, "dd.mm.yyyy hh:nn"): IRS_YAZ wsG, r, 2, "'" & bono: IRS_YAZ wsG, r, 3, hedef
@@ -724,18 +741,71 @@ Public Sub AKSORA_IRSALIYE_AC()
     Application.StatusBar = False
     MsgBox "Bono tamamlandý." & vbCrLf & vbCrLf & "Çýkýþ belgesi:  " & cikis & vbCrLf & "Ýrsaliye no:  " & irsNo & vbCrLf & _
         "Giriþ belgesi:  " & giris & vbCrLf & "Kalem:  " & kalem, vbInformation, "AKSORA | ÝRSALÝYE"
-    Exit Sub
+    IRS_CALISTIR = True
+    Exit Function
 IrsDur:
     Application.StatusBar = False
     MsgBox "Durduruldu. Ayný bono numarasýyla tekrar baþlatýnca kaldýðý yerden devam eder.", vbInformation, "AKSORA | ÝRSALÝYE"
-    Exit Sub
+    Exit Function
 Hata:
     t = Err.Description
     Application.StatusBar = False
     AKSORA_SAP_TESHIS_YAZ "IRSALIYE hata | bono " & bono & " | " & t
     MsgBox "Ýþlem durdu:" & vbCrLf & t & vbCrLf & vbCrLf & _
         "Tamamlanan adýmlar kayýtlý. Ayný bono numarasýyla tekrar baþlatýnca kaldýðý yerden devam eder.", vbExclamation, "AKSORA | ÝRSALÝYE"
-End Sub
+End Function
+
+' Sayfa icin: durum kodunun okunur metni.
+Public Function IRS_DURUM_METNI(ByVal durum As String) As String
+    If durum = "TAMAM" Then IRS_DURUM_METNI = "TAMAMLANDI": Exit Function
+    IRS_DURUM_METNI = "YARIM: " & IRS_ADIM_ADI(durum)
+End Function
+
+' Sayfada yazilan hedef: hafizada varsa o satir, yoksa yeni satir (alici gerekli).
+Private Function IRS_HEDEF_YAZILI(ByVal ws As Worksheet, ByVal hedef As String, ByVal aliciG As String, ByVal depo As String) As Long
+    Dim r As Long
+    r = IRS_HEDEF_BUL(ws, hedef)
+    If r = 0 Then
+        If Len(aliciG) = 0 Then
+            MsgBox "'" & hedef & "' hafýzada yok: 'Talep eden kiþi (alýcý)' alanýný da doldur (ör. N.ÖZTÜRK).", vbExclamation, "AKSORA | ÝRSALÝYE"
+            Exit Function
+        End If
+        r = ws.Cells(ws.Rows.Count, 1).End(xlUp).Row + 1
+        IRS_YAZ ws, r, 1, hedef: IRS_YAZ ws, r, 2, IRS_BUYUK(aliciG)
+    End If
+    If Len(depo) > 0 Then
+        If InStr(1, ";" & CStr(ws.Cells(r, 3).Value2) & ";", ";" & depo & ";", vbTextCompare) = 0 Then
+            IRS_YAZ ws, r, 3, IIf(Len(CStr(ws.Cells(r, 3).Value2)) > 0, CStr(ws.Cells(r, 3).Value2) & ";", "") & depo
+        End If
+    End If
+    IRS_HEDEF_YAZILI = r
+End Function
+
+' Sayfadan gelen sofor / TC / plaka: bicim kontrolu. tcG bossa sonTc (hafiza) onayla kullanilir.
+Private Function IRS_SURUCU_DOGRULA(ByRef sofor As String, ByVal tcG As String, ByRef tc As String, ByRef plaka As String) As Boolean
+    Dim s As String
+    sofor = IRS_BUYUK(sofor)
+    If Len(sofor) < 3 Then MsgBox "Þoför adý soyadý gerekli.", vbExclamation, "AKSORA | ÝRSALÝYE": Exit Function
+    s = Replace(Trim$(tcG), " ", "")
+    If Len(s) = 0 Then
+        If Len(tc) <> 11 Then MsgBox "Þoförün TC numarasýný yaz.", vbExclamation, "AKSORA | ÝRSALÝYE": Exit Function
+        If MsgBox("TC boþ: bu hedefte son kullanýlan TC (" & IRS_MASKE(tc) & ") kullanýlsýn mý?" & vbCrLf & "Þoför: " & sofor, _
+            vbYesNo + vbQuestion, "AKSORA | ÝRSALÝYE") <> vbYes Then Exit Function
+    Else
+        If Not IRS_TC_GECERLI(s) Then
+            If MsgBox("TC numarasý geçersiz görünüyor (11 hane ve kontrol hanesi tutmuyor)." & vbCrLf & "Yine de bu numara kullanýlsýn mý?", _
+                vbYesNo + vbExclamation + vbDefaultButton2, "AKSORA | ÝRSALÝYE") <> vbYes Then Exit Function
+        End If
+        tc = s
+    End If
+    s = Replace(Replace(IRS_BUYUK(plaka), " ", ""), "-", "")
+    If Len(s) = 0 Then MsgBox "Plaka gerekli.", vbExclamation, "AKSORA | ÝRSALÝYE": Exit Function
+    If Not ((s Like "##[A-Z]#*" Or s Like "##[A-Z][A-Z]#*" Or s Like "##[A-Z][A-Z][A-Z]#*") And Len(s) >= 5 And Len(s) <= 9) Then
+        If MsgBox("Plaka biçimi alýþýlmýþýn dýþýnda: " & s & vbCrLf & "Yine de kullanýlsýn mý?", vbYesNo + vbExclamation + vbDefaultButton2, "AKSORA | ÝRSALÝYE") <> vbYes Then Exit Function
+    End If
+    plaka = s
+    IRS_SURUCU_DOGRULA = True
+End Function
 
 ' --- adimlar ---
 Private Function IRS_ADIM(ByVal k As Long) As String
@@ -812,37 +882,6 @@ Private Function IRS_BUYUK(ByVal s As String) As String
     Loop
 End Function
 
-Private Function IRS_SURUCU_SOR(ByRef sofor As String, ByRef tc As String, ByRef plaka As String) As Boolean
-    Dim s As String, sonTc As String
-    s = IRS_SOR("Þoför adý soyadý:" & IIf(Len(sofor) > 0, vbCrLf & "(Son kullanýlan yazýlý; farklýysa deðiþtir.)", ""), sofor)
-    If Len(s) = 0 Then Exit Function
-    sofor = IRS_BUYUK(s)
-    sonTc = tc
-    Do
-        s = IRS_SOR("Þoförün TC kimlik numarasý:" & IIf(Len(sonTc) = 11, vbCrLf & "Son kullanýlan: " & IRS_MASKE(sonTc) & vbCrLf & "Ayný kiþiyse boþ býrakýp Tamam'a bas.", ""), "")
-        If Len(s) = 0 Then
-            If Len(sonTc) = 11 Then
-                If MsgBox("Son kullanýlan TC (" & IRS_MASKE(sonTc) & ") kullanýlsýn mý?", vbYesNo + vbQuestion, "AKSORA | ÝRSALÝYE") = vbYes Then tc = sonTc: Exit Do
-            Else
-                Exit Function
-            End If
-        Else
-            s = Replace(s, " ", "")
-            If IRS_TC_GECERLI(s) Then tc = s: Exit Do
-            If MsgBox("TC numarasý geçersiz görünüyor (11 hane ve kontrol hanesi tutmuyor)." & vbCrLf & "Yine de bu numara kullanýlsýn mý?", vbYesNo + vbExclamation + vbDefaultButton2, "AKSORA | ÝRSALÝYE") = vbYes Then tc = s: Exit Do
-        End If
-    Loop
-    Do
-        s = IRS_SOR("Araç plakasý (ör. 34ABC123):" & IIf(Len(plaka) > 0, vbCrLf & "(Son kullanýlan yazýlý; farklýysa deðiþtir.)", ""), plaka)
-        If Len(s) = 0 Then Exit Function
-        s = Replace(Replace(IRS_BUYUK(s), " ", ""), "-", "")
-        If s Like "##[A-Z]#*" Or s Like "##[A-Z][A-Z]#*" Or s Like "##[A-Z][A-Z][A-Z]#*" Then
-            If Len(s) >= 5 And Len(s) <= 9 Then plaka = s: Exit Do
-        End If
-        If MsgBox("Plaka biçimi alýþýlmýþýn dýþýnda: " & s & vbCrLf & "Yine de kullanýlsýn mý?", vbYesNo + vbExclamation + vbDefaultButton2, "AKSORA | ÝRSALÝYE") = vbYes Then plaka = s: Exit Do
-    Loop
-    IRS_SURUCU_SOR = True
-End Function
 
 Private Function IRS_TC_GECERLI(ByVal s As String) As Boolean
     Dim d(1 To 11) As Long, i As Long, tek As Long, cift As Long, top10 As Long
@@ -963,16 +1002,18 @@ Private Function IRS_USR(ByVal ses As Object) As Object
 End Function
 
 Private Function IRS_BUL(ByVal kok As Object, ByVal ad As String, Optional ByVal derinlik As Long = 0) As Object
-    Dim i As Long, c As Object, alt As Object, adet As Long
+    Dim i As Long, c As Object, alt As Object, adet As Long, kap As Boolean
     If kok Is Nothing Or derinlik > 14 Then Exit Function
     On Error Resume Next
     adet = -1: adet = kok.Children.Count
     For i = 0 To adet - 1
         Set c = Nothing
-        Set c = kok.Children(i)
+        Set c = kok.Children.ElementAt(i)
+        If c Is Nothing Then Set c = kok.Children(CInt(i))
         If Not c Is Nothing Then
             If UCase$(c.Name) = UCase$(ad) Then Set IRS_BUL = c: Exit Function
-            If c.ContainerType Then
+            kap = False: kap = c.ContainerType
+            If kap Then
                 Set alt = Nothing
                 Set alt = IRS_BUL(c, ad, derinlik + 1)
                 If Not alt Is Nothing Then Set IRS_BUL = alt: Exit Function
@@ -982,17 +1023,55 @@ Private Function IRS_BUL(ByVal kok As Object, ByVal ad As String, Optional ByVal
     On Error GoTo 0
 End Function
 
+Private Function IRS_NESNE(ByVal ses As Object, ByVal id As String) As Object
+    On Error Resume Next
+    Set IRS_NESNE = ses.FindById(id, False)
+    On Error GoTo 0
+End Function
+
+Private Function IRS_MIGO_YOL(ByVal parca As String) As String
+    IRS_MIGO_YOL = "wnd[0]/usr/ssubSUB_MAIN_CARRIER:SAPLMIGO:0002/" & parca
+End Function
+
+' Alan: once kayitlardaki tam yollar (hizli, kesin), bulunamazsa ekran agacinda ada gore arama.
+Private Function IRS_ALAN(ByVal ses As Object, ByVal ad As String) As Object
+    Dim o As Object, aday As Variant, on1 As Variant, h As String, f As String
+    h = IRS_MIGO_YOL("subSUB_HEADER:SAPLMIGO:0101/subSUB_HEADER:SAPLMIGO:0100/tabsTS_GOHEAD/tabpOK_GOHEAD_GENERAL/ssubSUB_TS_GOHEAD_GENERAL:SAPLMIGO:")
+    f = IRS_MIGO_YOL("subSUB_FIRSTLINE:SAPLMIGO:0011/")
+    For Each aday In Array("wnd[0]/usr/", h & "0112/", h & "0110/", h & "0111/", h & "0113/", f, _
+        f & "subSUB_FIRSTLINE_REFDOC:SAPLMIGO:2000/", f & "subSUB_FIRSTLINE_REFDOC:SAPLMIGO:2010/", f & "subSUB_FIRSTLINE_REFDOC:SAPLMIGO:2030/")
+        For Each on1 In Array("txt", "ctxt", "cmb")
+            Set o = IRS_NESNE(ses, CStr(aday) & CStr(on1) & ad)
+            If Not o Is Nothing Then Set IRS_ALAN = o: Exit Function
+        Next on1
+    Next aday
+    Set IRS_ALAN = IRS_BUL(IRS_USR(ses), ad)
+End Function
+
 Private Sub IRS_ALAN_YAZ(ByVal ses As Object, ByVal ad As String, ByVal deger As String)
     Dim o As Object
-    Set o = IRS_BUL(IRS_USR(ses), ad)
-    If o Is Nothing Then Err.Raise vbObjectError + 2602, , "SAP alaný bulunamadý: " & ad
+    Set o = IRS_ALAN(ses, ad)
+    If o Is Nothing Then Err.Raise vbObjectError + 2602, , "SAP alaný bulunamadý: " & ad & "  (" & IRS_EKRAN(ses) & ")"
     o.Text = deger
 End Sub
 
 Private Function IRS_ALAN_OKU(ByVal ses As Object, ByVal ad As String) As String
     Dim o As Object
-    Set o = IRS_BUL(IRS_USR(ses), ad)
+    Set o = IRS_ALAN(ses, ad)
     If Not o Is Nothing Then IRS_ALAN_OKU = Trim$(CStr(o.Text))
+End Function
+
+' Hata mesaji ve teshis icin: hangi ekrandayiz.
+Private Function IRS_EKRAN(ByVal ses As Object) As String
+    Dim t As String, o As Object
+    On Error Resume Next
+    t = "iþlem " & ses.Info.Transaction & " / ekran " & ses.Info.Program & " " & ses.Info.ScreenNumber
+    t = t & " / baþlýk: " & ses.FindById("wnd[0]").Text
+    Set o = IRS_NESNE(ses, "wnd[1]")
+    If Not o Is Nothing Then t = t & " / açýk pencere: " & o.Text
+    If Len(IRS_SBAR(ses)) > 0 Then t = t & " / durum çubuðu: " & IRS_SBAR(ses)
+    On Error GoTo 0
+    IRS_EKRAN = t
 End Function
 
 Private Function IRS_SBAR(ByVal ses As Object) As String
@@ -1057,12 +1136,16 @@ Private Sub IRS_ME29N_AC(ByVal ses As Object, ByVal bono As String)
     IRS_ISLEM ses, "ME29N"
     ses.FindById("wnd[0]/tbar[1]/btn[17]").Press
     IRS_BEKLE ses
-    Set o = IRS_BUL(ses.FindById("wnd[1]/usr"), "MEPO_SELECT-EBELN")
-    If o Is Nothing Then Err.Raise vbObjectError + 2604, , "ME29N: sipariþ seçme penceresi açýlmadý."
+    Set o = IRS_NESNE(ses, "wnd[1]/usr/subSUB0:SAPLMEGUI:0003/ctxtMEPO_SELECT-EBELN")
+    If o Is Nothing Then Set o = IRS_BUL(IRS_NESNE(ses, "wnd[1]/usr"), "MEPO_SELECT-EBELN")
+    If o Is Nothing Then
+        AKSORA_SAP_TESHIS_YAZ "IRSALIYE ME29N secim penceresi yok | " & IRS_EKRAN(ses)
+        Err.Raise vbObjectError + 2604, , "ME29N: sipariþ seçme penceresi açýlmadý.  (" & IRS_EKRAN(ses) & ")"
+    End If
     o.Text = bono
     ses.FindById("wnd[1]").SendVKey 0
     IRS_BEKLE ses
-    If Not ses.FindById("wnd[1]", False) Is Nothing Then Err.Raise vbObjectError + 2605, , "ME29N: bono açýlamadý (" & bono & ")."
+    If Not IRS_NESNE(ses, "wnd[1]") Is Nothing Then Err.Raise vbObjectError + 2605, , "ME29N: bono açýlamadý (" & bono & ").  (" & IRS_EKRAN(ses) & ")"
     IRS_SBAR_KONTROL ses, "ME29N bono " & bono
 End Sub
 
@@ -1076,15 +1159,33 @@ Private Function IRS_DEPO_OKU(ByVal ses As Object) As String
     IRS_DEPO_OKU = d & IIf(Len(u) > 0, "@" & Left$(u, 25), "")
 End Function
 
+' Onay stratejisi sekmesindeki izgara (kayittaki yol; ekran numarasi degisebildigi icin birkac deneme).
 Private Function IRS_ONAY_IZGARA(ByVal ses As Object) As Object
-    Dim o As Object
+    Dim v As Variant, kok As String, o As Object, sek As Object, alt As String
+    alt = "/ssubTABSTRIPCONTROL2SUB:SAPLMERELVI:1100/cntlRELEASE_INFO/shellcont/shell"
+    For Each v In Array("0013", "0010", "0015", "0016", "0019", "0020", "0014", "0012", "0011", "0018")
+        kok = "wnd[0]/usr/subSUB0:SAPLMEGUI:" & v & "/subSUB1:SAPLMEVIEWS:1100/subSUB2:SAPLMEVIEWS:1200/subSUB1:SAPLMEGUI:1102/tabsHEADER_DETAIL/tabpTABHDT11"
+        Set sek = IRS_NESNE(ses, kok)
+        If Not sek Is Nothing Then
+            Set o = IRS_NESNE(ses, kok & alt)
+            If o Is Nothing Then
+                On Error Resume Next
+                sek.Select
+                On Error GoTo 0
+                IRS_BEKLE ses
+                Set o = IRS_NESNE(ses, kok & alt)
+            End If
+            If Not o Is Nothing Then Set IRS_ONAY_IZGARA = o: Exit Function
+        End If
+    Next v
     Set o = IRS_BUL(IRS_USR(ses), "RELEASE_INFO")
     If o Is Nothing Then
-        Set o = IRS_BUL(IRS_USR(ses), "TABHDT11")
-        If Not o Is Nothing Then
+        Set sek = IRS_BUL(IRS_USR(ses), "TABHDT11")
+        If Not sek Is Nothing Then
             On Error Resume Next
-            o.Select: IRS_BEKLE ses
+            sek.Select
             On Error GoTo 0
+            IRS_BEKLE ses
             Set o = IRS_BUL(IRS_USR(ses), "RELEASE_INFO")
         End If
     End If
@@ -1181,38 +1282,45 @@ End Sub
 
 ' --- MIGO ---
 Private Function IRS_TABLO(ByVal ses As Object) As Object
-    Set IRS_TABLO = IRS_BUL(IRS_USR(ses), "SAPLMIGOTV_GOITEM")
-    If IRS_TABLO Is Nothing Then Err.Raise vbObjectError + 2608, , "MIGO kalem tablosu bulunamadý."
+    Set IRS_TABLO = IRS_NESNE(ses, IRS_MIGO_YOL("subSUB_ITEMLIST:SAPLMIGO:0200/tblSAPLMIGOTV_GOITEM"))
+    If IRS_TABLO Is Nothing Then Set IRS_TABLO = IRS_BUL(IRS_USR(ses), "SAPLMIGOTV_GOITEM")
+    If IRS_TABLO Is Nothing Then Err.Raise vbObjectError + 2608, , "MIGO kalem tablosu bulunamadý.  (" & IRS_EKRAN(ses) & ")"
 End Function
 
-Private Function IRS_HUCRE(ByVal tbl As Object, ByVal ad As String, ByVal satir As Long, Optional ByRef kolon As Long = -1) As Object
-    Dim i As Long, c As Object, adet As Long, id As String, p As Long
-    On Error Resume Next
-    adet = tbl.Children.Count
-    For i = 0 To adet - 1
-        Set c = Nothing
-        Set c = tbl.Children(i)
-        If Not c Is Nothing Then
-            If UCase$(c.Name) = UCase$(ad) Then
-                id = c.Id
-                If Right$(id, Len(CStr(satir)) + 2) = "," & satir & "]" Then
-                    p = InStrRev(id, "[")
-                    kolon = CLng(Val(Mid$(id, p + 1)))
-                    Set IRS_HUCRE = c
-                    Exit Function
-                End If
+Private Function IRS_TABLO_YOL(ByVal ses As Object) As String
+    Dim id As String
+    id = IRS_TABLO(ses).Id
+    IRS_TABLO_YOL = Mid$(id, InStr(id, "wnd["))
+End Function
+
+' Tablo hucresi: kolon < 0 ise sutun ilk satirda aranir ve kolon'a yazilir.
+Private Function IRS_HUCRE(ByVal ses As Object, ByVal ad As String, ByVal satir As Long, ByRef kolon As Long) As Object
+    Dim t As String, c As Long, on1 As Variant, o As Object, c1 As Long, c2 As Long
+    t = IRS_TABLO_YOL(ses)
+    If kolon >= 0 Then
+        c1 = kolon: c2 = kolon
+    Else
+        c1 = 0: c2 = 45
+    End If
+    For c = c1 To c2
+        For Each on1 In Array("txt", "ctxt", "chk", "cmb")
+            Set o = IRS_NESNE(ses, t & "/" & CStr(on1) & ad & "[" & c & "," & satir & "]")
+            If Not o Is Nothing Then
+                kolon = c
+                Set IRS_HUCRE = o
+                Exit Function
             End If
-        End If
-    Next i
-    On Error GoTo 0
+        Next on1
+    Next c
 End Function
 
-Private Function IRS_HUCRE_METIN(ByVal tbl As Object, ByVal ad As String, ByVal satir As Long) As String
+Private Function IRS_HMETIN(ByVal ses As Object, ByVal ad As String, ByVal satir As Long, ByVal kolon As Long) As String
     Dim c As Object
-    Set c = IRS_HUCRE(tbl, ad, satir)
+    If kolon < 0 Then Exit Function
+    Set c = IRS_HUCRE(ses, ad, satir, kolon)
     If Not c Is Nothing Then
         On Error Resume Next
-        IRS_HUCRE_METIN = Trim$(CStr(c.Text))
+        IRS_HMETIN = Trim$(CStr(c.Text))
         On Error GoTo 0
     End If
 End Function
@@ -1220,17 +1328,19 @@ End Function
 ' Sutunu sec, ilk satira yaz, "Degeri devral": deger tum kalemlere kopyalanir (kaydirma yok).
 Private Sub IRS_DEVRAL(ByVal ses As Object, ByVal ad As String, ByVal deger As String)
     Dim tbl As Object, c As Object, kolon As Long, i As Long, b As Object
-    Set tbl = IRS_TABLO(ses)
-    Set c = IRS_HUCRE(tbl, ad, 0, kolon)
+    kolon = -1
+    Set c = IRS_HUCRE(ses, ad, 0, kolon)
     If c Is Nothing Or kolon < 0 Then Err.Raise vbObjectError + 2609, , "MIGO: " & ad & " sütunu bulunamadý."
     If ad = "GOITEM-TAKE_IT" Then c.Selected = True Else c.Text = deger
+    Set tbl = IRS_TABLO(ses)
     On Error Resume Next
     For i = 0 To tbl.Columns.Count - 1
         tbl.Columns.ElementAt(i).Selected = False
     Next i
     On Error GoTo 0
     tbl.Columns.ElementAt(kolon).Selected = True
-    Set b = IRS_BUL(IRS_USR(ses), "OK_TAKE_VALUE")
+    Set b = IRS_NESNE(ses, IRS_MIGO_YOL("subSUB_ITEMLIST:SAPLMIGO:0200/subSUB_BUTTONS:SAPLMIGO:0210/btnOK_TAKE_VALUE"))
+    If b Is Nothing Then Set b = IRS_BUL(IRS_USR(ses), "OK_TAKE_VALUE")
     If b Is Nothing Then Err.Raise vbObjectError + 2610, , "MIGO: Deðeri devral düðmesi bulunamadý."
     b.Press
     IRS_BEKLE ses
@@ -1242,24 +1352,31 @@ End Sub
 ' Tum satirlari (kaydirarak) sayar: kalem = malzemesi olan satir, secili = OK isaretli ve alicisi dogru olan.
 Private Sub IRS_KALEM_SAY(ByVal ses As Object, ByVal alici As String, ByRef kalem As Long, ByRef secili As Long)
     Dim tbl As Object, n As Long, gor As Long, pos As Long, i As Long, mat As String, c As Object
+    Dim kM As Long, kN As Long, kE As Long, kT As Long, kW As Long
+    kM = -1: kN = -1: kE = -1: kT = -1: kW = -1
+    IRS_HUCRE ses, "GOITEM-MAKTX", 0, kM
+    IRS_HUCRE ses, "GOITEM-MATNR", 0, kN
+    IRS_HUCRE ses, "GOITEM-ERFMG", 0, kE
+    IRS_HUCRE ses, "GOITEM-TAKE_IT", 0, kT
+    IRS_HUCRE ses, "GOITEM-WEMPF", 0, kW
+    If kT < 0 Or kW < 0 Then Err.Raise vbObjectError + 2617, , "MIGO: OK / alýcý sütunu bulunamadý."
     Set tbl = IRS_TABLO(ses)
     n = tbl.RowCount: gor = tbl.VisibleRowCount
     If gor < 1 Then gor = 1
     kalem = 0: secili = 0
     Do While pos < n
         If pos > 0 Then
-            tbl.VerticalScrollbar.Position = pos
+            IRS_TABLO(ses).VerticalScrollbar.Position = pos
             IRS_BEKLE ses
-            Set tbl = IRS_TABLO(ses)
         End If
         For i = 0 To gor - 1
             If pos + i >= n Then Exit For
-            mat = IRS_HUCRE_METIN(tbl, "GOITEM-MAKTX", i) & IRS_HUCRE_METIN(tbl, "GOITEM-MATNR", i) & IRS_HUCRE_METIN(tbl, "GOITEM-ERFMG", i)
+            mat = IRS_HMETIN(ses, "GOITEM-MAKTX", i, kM) & IRS_HMETIN(ses, "GOITEM-MATNR", i, kN) & IRS_HMETIN(ses, "GOITEM-ERFMG", i, kE)
             If Len(mat) > 0 Then
                 kalem = kalem + 1
-                Set c = IRS_HUCRE(tbl, "GOITEM-TAKE_IT", i)
+                Set c = IRS_HUCRE(ses, "GOITEM-TAKE_IT", i, kT)
                 If Not c Is Nothing Then
-                    If c.Selected And StrComp(IRS_HUCRE_METIN(tbl, "GOITEM-WEMPF", i), alici, vbTextCompare) = 0 Then secili = secili + 1
+                    If c.Selected And StrComp(IRS_HMETIN(ses, "GOITEM-WEMPF", i, kW), alici, vbTextCompare) = 0 Then secili = secili + 1
                 End If
             End If
         Next i
@@ -1280,10 +1397,10 @@ Private Function IRS_MIGO_KAYDET(ByVal ses As Object, ByVal eylem As String, ByV
     Dim o As Object, secili As Long, no As String, ad As String, t As String
     ad = IIf(eylem = "A07", "ÇIKIÞ", "GÝRÝÞ")
     IRS_ISLEM ses, "MIGO"
-    Set o = IRS_BUL(IRS_USR(ses), "GODYNPRO-ACTION")
+    Set o = IRS_ALAN(ses, "GODYNPRO-ACTION")
     If o Is Nothing Then Err.Raise vbObjectError + 2611, , "MIGO iþlem seçimi bulunamadý."
     If o.Key <> eylem Then o.Key = eylem: IRS_BEKLE ses
-    Set o = IRS_BUL(IRS_USR(ses), "GODYNPRO-REFDOC")
+    Set o = IRS_ALAN(ses, "GODYNPRO-REFDOC")
     If Not o Is Nothing Then
         If o.Key <> "R01" Then o.Key = "R01": IRS_BEKLE ses
     End If
@@ -1365,18 +1482,18 @@ Private Function IRS_IRSALIYE_NO(ByVal ses As Object, ByVal cikis As String) As 
     Dim o As Object, t As String, deneme As Long
     For deneme = 1 To 3
         IRS_ISLEM ses, "MIGO"
-        Set o = IRS_BUL(IRS_USR(ses), "GODYNPRO-ACTION")
+        Set o = IRS_ALAN(ses, "GODYNPRO-ACTION")
         If Not o Is Nothing Then
             If o.Key <> "A04" Then o.Key = "A04": IRS_BEKLE ses
         End If
-        Set o = IRS_BUL(IRS_USR(ses), "GODYNPRO-REFDOC")
+        Set o = IRS_ALAN(ses, "GODYNPRO-REFDOC")
         If Not o Is Nothing Then
             If o.Key <> "R02" Then o.Key = "R02": IRS_BEKLE ses
         End If
-        Set o = IRS_BUL(IRS_USR(ses), "GODYNPRO-MAT_DOC")
+        Set o = IRS_ALAN(ses, "GODYNPRO-MAT_DOC")
         If Not o Is Nothing Then
             o.Text = cikis
-            Set o = IRS_BUL(IRS_USR(ses), "GODYNPRO-DOC_YEAR")
+            Set o = IRS_ALAN(ses, "GODYNPRO-DOC_YEAR")
             If Not o Is Nothing Then o.Text = CStr(Year(Date))
             ses.FindById("wnd[0]").SendVKey 0
             IRS_BEKLE ses

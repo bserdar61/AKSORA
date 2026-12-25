@@ -1123,3 +1123,7 @@ AKSORA\KAYITLAR           AKSORA_SAP_TESHIS.txt, AKSORA_BIRIM/TASARIM_ONCESI_* y
   Geçmiş gizli sayfa _IRS_GECMIS: son tamamlanan adım; "X?" = Kaydet'e basıldı ama sonuç okunamadı → kullanıcıya sorulur, asla körlemesine tekrar kaydedilmez.
 - TC yalnız gizli hafıza sayfasında, ekranda maskeli; geçmişe ve teşhis kaydına yazılmaz.
 - Alanlar ad ile aranır (IRS_BUL), favori düğüm numaraları kullanılmaz (her PC'de farklı).
+- 25.12 (2): İRSALİYE sayfası (modAKSORA_ANALIZ, IR_*): KPI kartları, form C12:E17 (bono, hedef, talep eden, şoför, TC, plaka), BAŞLAT/TEMİZLE/YENİLE,
+  işlem geçmişi ve hafıza tabloları (TC gösterilmez; TC kutusu BAŞLAT'ta silinir). İş akışı modSAP IRS_CALISTIR(bono, hedef, alıcı, şoför, TC, plaka).
+  İlk denemede "ME29N: sipariş seçme penceresi açılmadı": ağaç araması alanı bulamadı. Artık önce kayıtlardaki tam SAP yolları (IRS_ALAN / IRS_NESNE),
+  sonra ağaç araması (ElementAt). Tablo hücreleri doğrudan [kolon,satır] yoluyla. Hata mesajı ekran bilgisini (işlem, program, ekran, pencere) içerir.
