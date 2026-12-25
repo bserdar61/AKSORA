@@ -285,9 +285,12 @@ const IRSALIYE = new RegExp(`(?<![A-Z\\d])((?=\\d*[A-Z])[A-Z\\d]{3})(2[0O]\\d\\d
 const oyVer = (m, d, n = 1) => { if (d) m.set(d, (m.get(d) || 0) + n); };
 const birlestir = (...ms) => { const y = new Map(); for (const m of ms) for (const [d, n] of m) oyVer(y, d, n); return y; };
 const sirala = m => [...m].sort((a, b) => b[1] - a[1]);
+const NUMARA = /^([A-Z\d]{3}20\d{11}|\d{10})$/;
+let zorEvrak = false;      // kurtarma turuna kalmış evrak: okumalar aynı hatayı tekrarlayabilir, numarada 4 oy istenir
 /* Hep aynı okunduysa 2, aykırı okuma varsa en az 3 oy ve aykırıların 2 katı gerekir. */
 function guvenli(m) {
   const s = sirala(m), ilk = s[0]?.[1] || 0, aykiri = s.slice(1).reduce((t, x) => t + x[1], 0);
+  if (zorEvrak && NUMARA.test(s[0]?.[0])) return ilk >= 4 && ilk >= 2.5 * aykiri;
   return aykiri ? ilk >= 3 && ilk >= 2 * aykiri : ilk >= 2;
 }
 const anahtar = m => kat(m).replace(/[^A-Z\d]/g, "").replace(/O/g, "0").replace(/I/g, "1");
@@ -296,13 +299,16 @@ const birinci = m => sirala(m)[0]?.[0] || "";
    Her hane, tüm numaradan istenen güveni ayrı ayrı sağlamalı; iki haneden çok ayrılan okuma başka numara sayılır. */
 function haneOyla(m) {
   const s = sirala(m), ilk = s[0]?.[0] || "";
-  if (s.length < 2 || !/^([A-Z\d]{3}20\d{11}|\d{10})$/.test(ilk)) return "";
-  if (s.some(([d]) => d.length !== ilk.length || [...d].filter((h, i) => h !== ilk[i]).length > 2)) return "";
+  if (s.length < 2 || !NUMARA.test(ilk)) return "";
+  const yakin = s.filter(([d]) => d.length === ilk.length && [...d].filter((h, i) => h !== ilk[i]).length <= 2);
+  const oy = l => l.reduce((t, x) => t + x[1], 0), uzak = oy(s) - oy(yakin);
+  if (uzak * 3 > oy(yakin) || s.some(x => !yakin.includes(x) && x[1] > 1)) return "";      // iki kez görülen uzak değer başka belge olabilir
   let sonuc = "";
   for (let i = 0; i < ilk.length; i++) {
     const hane = new Map();
-    for (const [d, n] of s) oyVer(hane, d[i], n);
-    if (!guvenli(hane)) return "";
+    for (const [d, n] of yakin) oyVer(hane, d[i], n);
+    const oylar = sirala(hane), aykiri = oy(oylar.slice(1));
+    if (!guvenli(hane) || (zorEvrak && (oylar[0][1] < 4 || oylar[0][1] < 3 * aykiri))) return "";
     sonuc += birinci(hane);
   }
   return sonuc;
@@ -311,14 +317,29 @@ function karar(m) {
   const s = sirala(m), oylanan = guvenli(m) ? "" : haneOyla(m);
   if (oylanan) return { deger: oylanan, sorun: "" };
   return { deger: birinci(m), sorun: guvenli(m) ? "" : !s.length ? "Okunamadı"
-    : s.length > 1 ? "Farklı okundu: " + s.map(x => x[0]).join(", ") : "Yalnızca bir kez okundu, kontrol et" };
+    : s.length > 1 ? "Farklı okundu: " + s.map(x => x[0]).join(", ") : m.size && s[0][1] > 1 ? "Silik, emin olamadım, kontrol et" : "Yalnızca bir kez okundu, kontrol et" };
+}
+/* Numaraların değişmeyen başı bilinir: 351/411 belgesi 490, 101 belgesi 5000 ile başlar, irsaliyede yıldan sonra 0000 gelir.
+   Okumalar çelişiyorsa ve en az biri kalıba tam uyuyorsa, başında tek hanesi yanlış olanlar düzeltilir, uymayanlar atılır.
+   Hepsi aynı okunmuşsa dokunulmaz: yeni bir numara aralığı olabilir. */
+function kalibaOturt(m, belgeMi) {
+  if (m.size < 2) return m;
+  const yil = new Date().getFullYear(), kaliplar = belgeMi ? [[0, "5000"], [0, "490"]] : [yil, yil - 1].map(y => [3, y + "0000"]);
+  const fark = (d, [bas, k]) => [...k].filter((h, i) => h !== d[bas + i]).length;
+  if (![...m.keys()].some(d => kaliplar.some(k => !fark(d, k)))) return m;
+  const y = new Map();
+  for (const [d, n] of m) {
+    const uyan = kaliplar.filter(k => !fark(d, k)), yakin = uyan.length ? uyan : kaliplar.filter(k => fark(d, k) === 1);
+    if (yakin.length === 1) { const [bas, k] = yakin[0]; oyVer(y, d.slice(0, bas) + k + d.slice(bas + k.length), n); }
+  }
+  return y;
 }
 /* Numaranın asıl yeri (ana) ile tekrar edildiği yer (yan). Asıl yer zayıfsa ikisi birlikte sayılır. */
 function ikili(ana, yan, farkOlabilir) {
   if (!guvenli(ana)) return karar(birlestir(ana, yan));
   if (!farkOlabilir && guvenli(yan) && birinci(yan) !== birinci(ana))
     return { deger: birinci(ana), sorun: `Sayfalar uyuşmuyor: ${birinci(ana)}, ${birinci(yan)}` };
-  return karar(new Map([[birinci(ana), 2]]));
+  return { deger: birinci(ana), sorun: "" };
 }
 /* Aynı türden iki sayfada net ama farklı numara: PDF'e iki ayrı evrak karışmış. */
 function karisikMi(sayfalar, k) {
@@ -424,14 +445,28 @@ function sayfaCoz(metinler) {
     if (!bu.talep.size) for (const d of yedek) bu.talep.add(d);
     for (const [k, k2] of Object.entries(bu)) for (const d of k2) oyVer(o[k], d);
   }
+  const bilinen = [...o.hareket].filter(([h]) => /^(351|101|411|415)$/.test(h));
+  if (bilinen.length) o.hareket = new Map(bilinen);      // "391" gibi okumalar bilinen türün yanlış okunmuşudur
+  for (const k of ["belgeNo", "sapNo"]) o[k] = kalibaOturt(o[k], true);
+  o.irsaliye = kalibaOturt(o.irsaliye, false);
   return o;
 }
 
 /* Talep eden birimin adı; açıklama aynı adın kesilmemiş hâliyse o kullanılır. */
-function isimBul(birim, aciklama) {
+function isimBul(birim, aciklama, sayfalar) {
   const a = birinci(aciklama);
   if (guvenli(aciklama) && [...birim.keys()].some(b => devamiMi(a, b))) return { deger: projeNokta(a), sorun: "" };
   const k = karar(birim.size ? birim : aciklama);
+  // Form birim adını 16 harfte keser. Yarım kalan son kelimenin tamamı evrakın başka yerinde (formun altında) yazar.
+  const yarim = k.deger.length === 16 && birim.size && k.deger.match(/\p{L}{4,}$/u)?.[0];
+  if (yarim) {
+    const m = new Map(), bas = kat(yarim);
+    for (const metin of sayfalar.flat())
+      for (const d of new Set((buyuk(metin).match(/\p{L}{5,}/gu) || []).filter(x => kat(x).startsWith(bas) && x.length > bas.length && x.length < bas.length + 9))) oyVer(m, d);
+    const tam = yazimBirlestir(m);
+    if (guvenli(tam)) k.deger = k.deger.slice(0, -yarim.length) + birinci(tam);
+    else k.sorun ||= "Formda isim yarım kalmış olabilir, tamamını yaz";
+  }
   return { ...k, deger: projeNokta(k.deger) };
 }
 /* Yazılması unutulmuş proje adını evrakın herhangi bir yerinden bulur: "26.08.OB.01 ENER" */
@@ -467,6 +502,7 @@ function aktarimBul(form, belge, topla) {
 /* sayfalar: her sayfanın OCR metinleri. {alanlar: {ad: {deger, sorun}}, notlar} döndürür;
    alanların sırası dosya adındaki sıradır. */
 function coz(sayfalar) {
+  zorEvrak = sayfalar.some(m => m.length >= 9);
   const hepsi = sayfalar.map(sayfaCoz), turden = t => hepsi.filter(s => s.tur === t);
   const topla = (l, k) => birlestir(...l.map(s => s[k]));
   const irs = turden("irsaliye"), form = turden("form"), belge = turden("belge");
@@ -529,12 +565,14 @@ function coz(sayfalar) {
   // İrsaliye sayfası okunamayacak kadar solgunsa 101'deki başka firmaya ait seri yeter.
   const firmaIrs = irs.length || (irsYan.size && seri && seri !== "AAA");
   if (firmaIrs && !form.length && !kume["351"].length && !sapNo.size && kume["101"].length) {
-    const unvan = yazimBirlestir(topla(irs, "unvan"));
-    const f = tamamlaAlan(karar(aciklama), unvan, "Firma adı irsaliyeden alındı."), sirket = topla(hepsi, "sirket"), yer = birinci(topla(belge, "uretimYeri")).slice(0, 2);
-    const g = karar(sirket.size === 1 ? sirket : new Map([[{ 70: "AKSA", 71: "EDAŞ" }[yer] || "", 2]]));
+    const unvan = yazimBirlestir(topla(irs, "unvan")), firmaOy = new Map();
+    for (const [d, n] of aciklama) oyVer(firmaOy, firmaKisalt(d), n);      // ada ilk iki kelime girer, gerisindeki okuma farkı önemsiz
+    const f = tamamlaAlan(karar(firmaOy), unvan, "Firma adı irsaliyeden alındı."), sirket = topla(hepsi, "sirket"), yer = birinci(topla(belge, "uretimYeri")).slice(0, 2);
+    const yerden = { 70: "AKSA", 71: "EDAŞ" }[yer];      // SAP üretim yeri de şirketi gösterir
+    const g = karar(sirket.size === 1 && birinci(sirket) !== yerden ? sirket : new Map([[yerden || "", 2]]));
     if (!g.deger) g.sorun = "Aksa mı Çoruh mu okunamadı";
     if (!irs.length) notlar.length = 0;
-    return { tur: "gelen", notlar, anahtarlar: { "Firma": f.deger && "firma|" + anahtar(f.deger), "Şirket": g.deger && `sirket|${g.deger}|${birinci(topla(belge, "uretimYeri"))}` }, alanlar: {
+    return { tur: "gelen", notlar, anahtarlar: { "Firma": f.deger && "firma|" + anahtar(birinci(aciklama) || f.deger), "Şirket": g.deger && `sirket|${g.deger}|${birinci(topla(belge, "uretimYeri"))}` }, alanlar: {
       "Firma": { ...f, deger: firmaKisalt(f.deger) }, "İrsaliye No": irsaliye, "101 belge no": cok(kume["101"]),
       ...(kume.q.length ? { "411/415 belge no": cok(kume.q) } : {}),
       "Şirket": { deger: g.deger && g.deger + " ARTVİN", sorun: g.sorun },
@@ -549,7 +587,8 @@ function coz(sayfalar) {
   alan["Talep No"].sorun ||= karisikMi(form, "talep");
   for (const k of ["351", "101"])
     alan[k + " belge no"] = kume[k].length ? tek(kume[k])
-      : { deger: "", yok: true, sorun: irs.length ? "Bu sayfa bulunamadı. Evrakta yoksa boş bırak" : "" };
+      : { deger: "", yok: true, sorun: irs.length || irsYan.size || taninmayan.length || (form.length && belge.length)
+        ? "Bu sayfa bulunamadı. Evrakta yoksa boş bırak" : "" };
   if (!alan["Talep No"].deger && !form.length) alan["Talep No"].yok = true;
   if (!kume["351"].length && guvenli(sapNo)) {
     alan["351 belge no"] = { deger: birinci(sapNo), sorun: "" };
@@ -563,7 +602,7 @@ function coz(sayfalar) {
   if (kume.diger.length) alan["Diğer belge no"] = cok(kume.diger);
   const eden = yazimBirlestir(topla(form, "edenBirim")), edilen = yazimBirlestir(topla(form, "edilenBirim"));
   const aktarim = aktarimBul(form, belge, topla);
-  alan["İsim"] = aktarim || tamamlaAlan(isimBul(eden, aciklama), projeAra(sayfalar), "İsim evraktaki diğer yazılardan bulundu.");
+  alan["İsim"] = aktarim || tamamlaAlan(isimBul(eden, aciklama, sayfalar), projeAra(sayfalar), "İsim evraktaki diğer yazılardan bulundu.");
   if (aktarim?.tahmin) notlar.push(aktarim.tahmin);
   const iz = (aktarim ? ["aktarim", birinci(topla(form, "edilenIl")), birinci(edilen), birinci(topla(form, "edenIl")), birinci(eden)] : ["isim", birinci(eden), birinci(aciklama)]).map(anahtar);
   if (kume.q.length) alan["Ek"] = { deger: Q_EKI, sorun: "" };
@@ -763,27 +802,55 @@ async function ciz(sayfa, dpi, don, [x1, y1, x2, y2] = TAM, murekkepSil = false)
   }
   return t;
 }
-/* Soluk, gölgeli ve lekeli taramayı toparlar: zeminin parlaklığını bölge bölge bulup böler, yazıyı koyulaştırır. */
-function netlestir(t) {
-  const G = t.width, Y = t.height, K = 16, c = t.getContext("2d", { willReadFrequently: true }), g = c.getImageData(0, 0, G, Y), d = g.data;
-  const gri = new Uint8ClampedArray(G * Y);
+/* Sayfanın eğimi (derece): satırlar yataya geldiğinde satır toplamları en keskin değişir. */
+async function egimBul(sayfa, don) {
+  const t = await ciz(sayfa, 75, don), G = t.width, Y = t.height, d = t.getContext("2d").getImageData(0, 0, G, Y).data, nokta = [];
+  t.width = t.height = 0;
+  // Yazı: 12 piksel sağındaki ve solundaki zeminden koyu olan nokta. Gölge yavaş değiştiği için sayılmaz.
+  const p = (x, y) => d[(y * G + x) * 4 + 1];
+  for (let y = 12; y < Y - 12; y++) for (let x = 14; x < G - 14; x++) { const k = (p(x - 12, y) + p(x + 12, y)) / 2 - 12 - p(x, y); if (k > 0) nokta.push(x - G / 2, y - Y / 2, Math.min(k, 60)); }
+  const keskin = a => {
+    const s = Math.sin(a * Math.PI / 180), c = Math.cos(a * Math.PI / 180), satir = new Float64Array(Y + G);
+    for (let i = 0; i < nokta.length; i += 3) satir[Math.round(nokta[i + 1] * c + nokta[i] * s + (Y + G) / 2)] += nokta[i + 2];
+    let t = 0;
+    for (let i = 1; i < satir.length; i++) t += (satir[i] - satir[i - 1]) ** 2;
+    return t;
+  };
+  let en = [keskin(0), 0];
+  const dene = a => { const k = keskin(a); if (k > en[0]) en = [k, a]; };
+  for (let a = -7; a <= 7; a++) dene(a);
+  for (let a = en[1] - .8, n = 0; n < 9; n++, a += .2) dene(a);
+  return en[1];
+}
+/* Silik, yamuk, gölgeli taramayı toparlar: düzeltir, tarama kumunu yumuşatır, zemini beyaza yazıyı siyaha çeker. */
+function netlestir(kaynak, egim, bulanik) {
+  const G = kaynak.width, Y = kaynak.height, K = 16, t = document.createElement("canvas");
+  t.width = G; t.height = Y;
+  const c = t.getContext("2d", { willReadFrequently: true });
+  // Dönünce açılan köşeler kâğıt renginde dolsun, sayfa kenarı koyu şerit bırakmasın
+  c.drawImage(kaynak, 0, 0, 8, 8);
+  const kagit = Math.max(...c.getImageData(0, 0, 8, 8).data.filter((_, i) => i % 4 === 1)) - 6;
+  c.fillStyle = `rgb(${kagit},${kagit},${kagit})`; c.fillRect(0, 0, G, Y);
+  c.filter = `blur(${bulanik}px)`;
+  c.translate(G / 2, Y / 2); c.rotate(egim * Math.PI / 180); c.drawImage(kaynak, -G / 2, -Y / 2);
+  c.setTransform(1, 0, 0, 1, 0, 0); c.filter = "none";
+  const g = c.getImageData(0, 0, G, Y), d = g.data, gri = new Uint8ClampedArray(G * Y);
   for (let i = 0; i < gri.length; i++) gri[i] = d[i * 4] * .3 + d[i * 4 + 1] * .59 + d[i * 4 + 2] * .11;
   // Zemin: 16 piksellik karelerin en açık değeri, komşularıyla yumuşatılmış
-  const kg = Math.ceil(G / K), ky = Math.ceil(Y / K), kare = new Float32Array(kg * ky);
+  const kg = Math.ceil(G / K), ky = Math.ceil(Y / K), kare = new Float32Array(kg * ky), zemin = new Float32Array(kg * ky);
   for (let y = 0; y < Y; y++) for (let x = 0; x < G; x++) { const k = (y / K | 0) * kg + (x / K | 0); if (gri[y * G + x] > kare[k]) kare[k] = gri[y * G + x]; }
-  const zemin = new Float32Array(kg * ky);
   for (let y = 0; y < ky; y++) for (let x = 0; x < kg; x++) {
-    let t = 0, n = 0;
-    for (let b = Math.max(0, y - 2); b <= Math.min(ky - 1, y + 2); b++) for (let a = Math.max(0, x - 2); a <= Math.min(kg - 1, x + 2); a++) { t += kare[b * kg + a]; n++; }
-    zemin[y * kg + x] = Math.max(60, t / n);
+    let top = 0, n = 0;
+    for (let b = Math.max(0, y - 2); b <= Math.min(ky - 1, y + 2); b++) for (let a = Math.max(0, x - 2); a <= Math.min(kg - 1, x + 2); a++) { top += kare[b * kg + a]; n++; }
+    zemin[y * kg + x] = Math.max(40, top / n);
   }
   const oran = new Uint8ClampedArray(G * Y), sayim = new Uint32Array(256);
-  for (let y = 0; y < Y; y++) for (let x = 0; x < G; x++) { const i = y * G + x; sayim[oran[i] = gri[i] / zemin[(y / K | 0) * kg + (x / K | 0)] * 255]++; }
-  let koyu = 0;
-  for (let t = 0; koyu < 200 && (t += sayim[koyu]) < G * Y * .012;) koyu++;      // yazının koyuluğu
-  const ust = Math.max(koyu + 40, 238);
+  for (let y = 0; y < Y; y++) for (let x = 0; x < G; x++) { const i = y * G + x; oran[i] = gri[i] / zemin[(y / K | 0) * kg + (x / K | 0)] * 255; sayim[oran[i]]++; }
+  const yuzdelik = p => { let i = 0; for (let top = 0; i < 255 && (top += sayim[i]) < G * Y * p;) i++; return i; };
+  const koyu = yuzdelik(.012), ust = Math.max(koyu + 30, yuzdelik(.6) * .95);
   for (let i = 0; i < oran.length; i++) d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = (oran[i] - koyu) / (ust - koyu) * 255;
   c.putImageData(g, 0, 0);
+  return t;
 }
 const blobYap = (t, tur) => new Promise(r => t.toBlob(r, tur, 0.8));
 
@@ -798,8 +865,8 @@ async function pdfOku(dosya, bildir) {
     const oku = async (p, dpi, don = p.don, bolge, sil, net) => {
       const a = asama;
       a.plan++;
-      const t = await ciz(p.s, dpi, don, bolge, sil);
-      if (net) netlestir(t);
+      let t = await ciz(p.s, dpi, don, bolge, sil);
+      if (net) { const ham = t; t = netlestir(ham, await (p.egim ??= egimBul(p.s, don)), net); ham.width = ham.height = 0; }
       const b = await blobYap(t, "image/png");
       t.width = t.height = 0;
       const { data } = await havuz.addJob("recognize", b, { rotateAuto: true });
@@ -814,7 +881,7 @@ async function pdfOku(dosya, bildir) {
         const m = await oku(p, 200, don);
         if (turBul([m])) { p.don = don; p.metin = [m, await oku(p, 300)]; return; }
       }
-      const m = await oku(p, 300, 0, TAM, false, true);      // çok soluk olabilir
+      const m = await oku(p, 300, 0, TAM, false, 1.6);      // çok soluk olabilir
       if (turBul([m])) p.metin.push(m);
     }));
     const sonucAl = () => Hafiza.uygula(coz(sayfalar.map(p => p.metin)));
@@ -823,7 +890,10 @@ async function pdfOku(dosya, bildir) {
     // Emin değilse sormadan önce: önce imzasız hâli ve büyütülmüş numara bölgesi, sonra netleştirilmiş hâli, en son bir kez daha.
     const turlar = [
       p => [oku(p, 250, p.don, TAM, true), ...(BOLGE[turBul(p.metin)] || []).map(b => oku(p, 400, p.don, b, true))],
-      p => [oku(p, 300, p.don, TAM, true, true), ...(BOLGE[turBul(p.metin)] || []).map(b => oku(p, 400, p.don, b, false, true))],
+      p => [oku(p, 300, p.don, TAM, false, 1.6), ...(BOLGE[turBul(p.metin)] || []).flatMap(b => {
+        const genis = [b[0], Math.max(0, b[1] - .03), b[2], Math.min(1, b[3] + .03)];      // düzeltirken kenar taşar
+        return [oku(p, 400, p.don, genis, false, 2), oku(p, 330, p.don, genis, false, 1.4)];
+      })],
       p => [oku(p, 350), ...(BOLGE[turBul(p.metin)] || []).map(b => oku(p, 300, p.don, b))],
     ];
     for (const [i, tur] of turlar.entries()) {
@@ -833,7 +903,7 @@ async function pdfOku(dosya, bildir) {
       sonuc = sonucAl();
     }
     return { sonuc, donler: sayfalar.map(p => p.don) };
-  } finally { pdf.destroy(); }
+  } finally { await pdf.destroy(); }      // beklenmezse hemen ardından açılan PDF "worker is being destroyed" hatası verir
 }
 
 /* Düzeltme ekranında gösterilecek sayfa resimleri */
@@ -845,7 +915,7 @@ async function resimle(dosya, donler) {
       resimler.push(URL.createObjectURL(await blobYap(t, "image/jpeg")));
       t.width = t.height = 0;
     }
-  } finally { pdf.destroy(); }
+  } finally { await pdf.destroy(); }      // beklenmezse hemen ardından açılan PDF "worker is being destroyed" hatası verir
   return resimler;
 }
 
