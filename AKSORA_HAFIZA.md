@@ -1112,3 +1112,14 @@ AKSORA\KAYITLAR           AKSORA_SAP_TESHIS.txt, AKSORA_BIRIM/TASARIM_ONCESI_* y
 ## 24.12.2026 — Kurulum paketi
 - kurulum/KUR.bat + KURULUM/KUR.ps1: Belgeler\AKSORA'ya kopyalar (eski xlsm yedeklenir), Unblock-File, Excel güvenilir konum (HKCU), masaüstü + Başlat simgesi (AKSORA_BASLAT.hta), isteğe bağlı açar.
 - Paket ~42 MB: e-posta eki sınırını aşar; OneDrive / Drive bağlantısı veya USB ile gönderilir. SAP teşhis dosyası pakete konmaz.
+
+## 25.12 – İRSALİYE: bono ile otomatik çıkış / e-irsaliye / giriş (modSAP, AKSORA_IRSALIYE_AC)
+- Malzeme panelinde "İRSALİYE" düğmesi (goIrsaliye). Kullanıcı: bono no + şoför + TC + plaka.
+- Adımlar: ME29N iki seviye onay (onaylı satıra tıklanmaz) → ZMC114 (P_EBELN) → MIGO A07 (MTSNR=1, BKTXT=hedef, Değeri devral ile WEMPF + OK) →
+  ZMMP113 (P_MBLNR) → ZCS_ED_MB_DELIVERY (PBUKRS 7150, PMBLNR, PPLAKA, PEHL=TC, PSOFOR) → kullanıcı 2 kopya basar →
+  MIGO A04 çıkış belgesi GOHEAD-MTSNR = irsaliye no → MIGO A01 (LFSNR=FRBNR=irsaliye no) → ZMMP113.
+- Kaydetten önce: tüm kalemler OK+alıcı mı (kaydırarak sayım), girişte kalem sayısı çıkışla aynı mı.
+- Hafıza gizli sayfa _IRS_HAFIZA (hedef, alıcı, depo kodları, son şoför/TC/plaka; H1 = tamamlanan bono sayısı, ilk 3 bonoda her Kaydet öncesi sorar).
+  Geçmiş gizli sayfa _IRS_GECMIS: son tamamlanan adım; "X?" = Kaydet'e basıldı ama sonuç okunamadı → kullanıcıya sorulur, asla körlemesine tekrar kaydedilmez.
+- TC yalnız gizli hafıza sayfasında, ekranda maskeli; geçmişe ve teşhis kaydına yazılmaz.
+- Alanlar ad ile aranır (IRS_BUL), favori düğüm numaraları kullanılmaz (her PC'de farklı).
