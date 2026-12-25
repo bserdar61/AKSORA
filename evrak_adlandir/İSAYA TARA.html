@@ -84,7 +84,7 @@ transform:perspective(620px) rotateY(calc(-13deg + var(--fx,0)*17deg)) rotateX(c
 #sag{display:flex;flex-direction:column;align-items:flex-end;gap:10px}
 #sag .dugmeler{flex-wrap:nowrap}
 /* ---- 3D sayaç: logo gibi katmanlı ---- */
-#sayac{width:310px;aspect-ratio:560/118;position:relative;transform-style:preserve-3d;transition:transform .25s ease-out;
+#sayac{width:310px;aspect-ratio:560/186;position:relative;transform-style:preserve-3d;transition:transform .25s ease-out;
 transform:perspective(620px) rotateY(calc(12deg + var(--fx,0)*13deg)) rotateX(calc(9deg - var(--fy,0)*12deg))}
 #sayac svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;fill:none;stroke-width:10;stroke-linejoin:bevel;transform:translateZ(calc(var(--n)*1.6px - 6px))}
 #sayac .sure{stroke:color-mix(in srgb,var(--yazi) 55%,var(--zemin))}
@@ -99,6 +99,7 @@ transform:perspective(620px) rotateY(calc(12deg + var(--fx,0)*13deg)) rotateX(ca
 [data-ton=koyu] #sayac .on .dolu{filter:drop-shadow(0 0 6px color-mix(in srgb,var(--serit) 80%,transparent))}
 #ayar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:14px}
 #ayar>span{margin-right:auto;overflow-wrap:anywhere}
+#adet{margin:12px 0 0;opacity:.8}
 #hafiza{margin-top:12px;background:var(--kart);border:1px solid var(--cizgi);border-radius:8px;padding:12px 16px}
 #hafiza p{margin:0}
 #hafiza ul{list-style:none;margin:8px 0 0;padding:0}
@@ -223,6 +224,7 @@ const Tema = (() => {
 <button type="button" id="hafiza-ac" aria-expanded="false">Hafıza</button>
 <button type="button" id="hareket"></button></div>
 <div id="hafiza" hidden></div>
+<p id="adet"></p>
 <ul id="liste" aria-live="polite"></ul>
 </main>
 <script>/**
@@ -313,8 +315,24 @@ function guvenli(m) {
 }
 const anahtar = m => kat(m).replace(/[^A-Z\d]/g, "").replace(/O/g, "0").replace(/I/g, "1");
 const birinci = m => sirala(m)[0]?.[0] || "";
+/* Hiçbir okuma tek başına baskın değilse numarayı hane hane oylar: her okuma başka bir hanede yanılmış olabilir.
+   Her hane, tüm numaradan istenen güveni ayrı ayrı sağlamalı; iki haneden çok ayrılan okuma başka numara sayılır. */
+function haneOyla(m) {
+  const s = sirala(m), ilk = s[0]?.[0] || "";
+  if (s.length < 2 || !/^([A-Z\d]{3}20\d{11}|\d{10})$/.test(ilk)) return "";
+  if (s.some(([d]) => d.length !== ilk.length || [...d].filter((h, i) => h !== ilk[i]).length > 2)) return "";
+  let sonuc = "";
+  for (let i = 0; i < ilk.length; i++) {
+    const hane = new Map();
+    for (const [d, n] of s) oyVer(hane, d[i], n);
+    if (!guvenli(hane)) return "";
+    sonuc += birinci(hane);
+  }
+  return sonuc;
+}
 function karar(m) {
-  const s = sirala(m);
+  const s = sirala(m), oylanan = guvenli(m) ? "" : haneOyla(m);
+  if (oylanan) return { deger: oylanan, sorun: "" };
   return { deger: birinci(m), sorun: guvenli(m) ? "" : !s.length ? "Okunamadı"
     : s.length > 1 ? "Farklı okundu: " + s.map(x => x[0]).join(", ") : "Yalnızca bir kez okundu, kontrol et" };
 }
@@ -576,39 +594,83 @@ function coz(sayfalar) {
 }
 const adYap = d => buyuk(d.filter(Boolean).join("-")) + ".pdf";
 
-/* Hafıza: elle düzeltilen isim, firma ve proje adlarını evraktaki yazısıyla eşleyip saklar; bir de
-   "bu tür evrakta bu sayfa olmaz" bilgisini. Numaralar her evrakta değiştiği için öğrenilmez. */
+/* Hafıza: elle yapılan düzeltmelerden öğrenir. Kural türleri (anahtarın başı):
+   - isim|, aktarim|, firma|, sirket|, proje|: evraktaki yazı -> doğru ad. Bire bir aynı yazıda kendiliğinden uygulanır,
+     tek harf farklı yazıda yalnızca öneri olur ve sorulur.
+   - kelime|: isimlerdeki tek kelimelik düzeltme ("TES" -> "TESİS"). İki ayrı isimde yapılınca bütün isimlerde uygulanır.
+   - seri|: aynı firmanın irsaliyesinde hep yanlış okunan seri harfleri.
+   - bos|: bu tür evrakta bu sayfa olmaz, sorma.
+   Numaraların kendisi her evrakta değiştiği için öğrenilmez. */
 const Hafiza = (() => {
-  const AD = "isaya-tara-hafiza";
+  const AD = "isaya-tara-hafiza", YETER = 2, ISIM = ["İsim", "Firma", "Proje adı"];
   let kural = {};
   try { kural = JSON.parse(localStorage.getItem(AD)) || {}; } catch {}
   const yaz = () => { try { localStorage.setItem(AD, JSON.stringify(kural)); } catch {} };
+  const var_ = k => !!k && Object.hasOwn(kural, k);
   const bosAnahtar = (s, ad) => `bos|${s.tur}|${ad}`;
+  const seriAnahtar = (s, seri) => `seri|${s.anahtarlar["Firma"] || s.tur}|${seri}`;
+  /* Rakamları aynı, yalnızca bir harfi farklı olan tek kural */
+  const benzer = k => {
+    if (!k || k.length < 12) return null;
+    const rk = x => x.replace(/\D/g, "");
+    const l = Object.keys(kural).filter(x => x.length === k.length && x.split("|")[0] === k.split("|")[0] && rk(x) === rk(k) && [...x].filter((h, i) => h !== k[i]).length === 1);
+    return l.length === 1 ? l[0] : null;
+  };
+  /* Kelime sayısı aynıysa ve tek kelime değişmişse [eski, yeni] */
+  const kelimeFarki = (eski, yeni) => {
+    const [a, b] = [eski, yeni].map(x => x.split(" ")), f = a.length === b.length && a.length > 1 ? a.flatMap((x, i) => x !== b[i] ? [[x, b[i]]] : []) : [];
+    return f.length === 1 && f[0].every(x => /^\p{L}{3,}$/u.test(x)) ? f[0] : null;
+  };
   return {
     uygula(s) {
       for (const [ad, a] of Object.entries(s.alanlar)) {
-        const k = s.anahtarlar[ad], b = bosAnahtar(s, ad);
-        if (k && Object.hasOwn(kural, k)) {
+        const k = s.anahtarlar[ad], b = bosAnahtar(s, ad), not = m => s.notlar.push(m);
+        if (var_(k)) {
           s.alanlar[ad] = { ...a, deger: kural[k].deger, sorun: "" };
-          s.notlar.push(`${ad} hafızadan: ${kural[k].deger}`);
-        } else if (a.yok && a.sorun && !a.deger && Object.hasOwn(kural, b)) {
+          not(`${ad} hafızadan: ${kural[k].deger}`);
+        } else if (a.yok && a.sorun && !a.deger && var_(b)) {
           a.sorun = "";
-          s.notlar.push(`${ad} evrakta yok, önceki seçimine göre atlandı.`);
+          not(`${ad} evrakta yok, önceki seçimine göre atlandı.`);
+        } else if (ISIM.includes(ad)) {
+          const y = a.sorun && benzer(k);
+          if (y) { s.alanlar[ad] = { ...a, deger: kural[y].deger, sorun: "Hafızamdaki bir isme çok benziyor, doğruysa kaydet" }; continue; }
+          const dersler = [];
+          const deger = buyuk(a.deger || "").split(" ").map(x => {
+            const d = "kelime|" + x;
+            if (!var_(d) || kural[d].yerler.length < YETER) return x;
+            dersler.push(d);
+            return kural[d].deger;
+          }).join(" ");
+          if (dersler.length) { s.alanlar[ad] = { ...a, deger, dersler }; not(`${ad} öğrendiğim kelimeyle düzeltildi: ${dersler.map(d => `${d.slice(7)} → ${kural[d].deger}`).join(", ")}`); }
+        } else if (ad === "İrsaliye No" && a.deger && var_(seriAnahtar(s, a.deger.slice(0, 3)))) {
+          const seri = kural[seriAnahtar(s, a.deger.slice(0, 3))].deger;
+          not(`İrsaliye serisi hafızadan: ${a.deger.slice(0, 3)} → ${seri}`);
+          s.alanlar[ad] = { ...a, deger: seri + a.deger.slice(3) };
         }
       }
       return s;
     },
     ogren(s, yeni) {
       Object.entries(s.alanlar).forEach(([ad, a], i) => {
-        const v = buyuk(yeni[i]), k = s.anahtarlar[ad], b = bosAnahtar(s, ad);
+        const v = buyuk(yeni[i]), eski = buyuk(a.deger || ""), k = s.anahtarlar[ad], b = bosAnahtar(s, ad);
         if (v) delete kural[b];
-        if (v === buyuk(a.deger) && !a.sorun) return;
-        if (v && k) kural[k] = { ad, deger: v, eski: a.deger && buyuk(a.deger) !== v ? buyuk(a.deger) : "" };
+        if (v === eski && !a.sorun) return;
+        if (v !== eski) for (const d of a.dersler || []) delete kural[d];      // ders bu isimde yanlış çıktı
+        if (v && k) kural[k] = { ad, deger: v, eski: eski !== v ? eski : "" };
         else if (!v && a.yok) kural[b] = { ad, deger: "", tur: s.tur };
+        const f = v && !a.dersler && ISIM.includes(ad) && kelimeFarki(eski, v);
+        if (f) {
+          const d = "kelime|" + f[0], once = var_(d) && kural[d].deger === f[1] ? kural[d].yerler : [];
+          kural[d] = { ad: "Kelime", deger: f[1], eski: f[0], yerler: [...new Set([...once, v])] };
+        }
+        const IRS = /^[A-Z\d]{3}20\d{11}$/;
+        if (ad === "İrsaliye No" && IRS.test(v) && IRS.test(eski) && v.slice(0, 3) !== eski.slice(0, 3) && v.slice(3) === eski.slice(3))
+          kural[seriAnahtar(s, eski.slice(0, 3))] = { ad: "İrsaliye serisi", deger: v.slice(0, 3), eski: eski.slice(0, 3) };
       });
       yaz();
     },
     liste: () => Object.entries(kural),
+    kalan: x => x.yerler ? Math.max(0, YETER - x.yerler.length) : 0,
     sil(k) { delete kural[k]; yaz(); },
   };
 })();
@@ -724,6 +786,28 @@ async function ciz(sayfa, dpi, don, [x1, y1, x2, y2] = TAM, murekkepSil = false)
   }
   return t;
 }
+/* Soluk, gölgeli ve lekeli taramayı toparlar: zeminin parlaklığını bölge bölge bulup böler, yazıyı koyulaştırır. */
+function netlestir(t) {
+  const G = t.width, Y = t.height, K = 16, c = t.getContext("2d", { willReadFrequently: true }), g = c.getImageData(0, 0, G, Y), d = g.data;
+  const gri = new Uint8ClampedArray(G * Y);
+  for (let i = 0; i < gri.length; i++) gri[i] = d[i * 4] * .3 + d[i * 4 + 1] * .59 + d[i * 4 + 2] * .11;
+  // Zemin: 16 piksellik karelerin en açık değeri, komşularıyla yumuşatılmış
+  const kg = Math.ceil(G / K), ky = Math.ceil(Y / K), kare = new Float32Array(kg * ky);
+  for (let y = 0; y < Y; y++) for (let x = 0; x < G; x++) { const k = (y / K | 0) * kg + (x / K | 0); if (gri[y * G + x] > kare[k]) kare[k] = gri[y * G + x]; }
+  const zemin = new Float32Array(kg * ky);
+  for (let y = 0; y < ky; y++) for (let x = 0; x < kg; x++) {
+    let t = 0, n = 0;
+    for (let b = Math.max(0, y - 2); b <= Math.min(ky - 1, y + 2); b++) for (let a = Math.max(0, x - 2); a <= Math.min(kg - 1, x + 2); a++) { t += kare[b * kg + a]; n++; }
+    zemin[y * kg + x] = Math.max(60, t / n);
+  }
+  const oran = new Uint8ClampedArray(G * Y), sayim = new Uint32Array(256);
+  for (let y = 0; y < Y; y++) for (let x = 0; x < G; x++) { const i = y * G + x; sayim[oran[i] = gri[i] / zemin[(y / K | 0) * kg + (x / K | 0)] * 255]++; }
+  let koyu = 0;
+  for (let t = 0; koyu < 200 && (t += sayim[koyu]) < G * Y * .012;) koyu++;      // yazının koyuluğu
+  const ust = Math.max(koyu + 40, 238);
+  for (let i = 0; i < oran.length; i++) d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = (oran[i] - koyu) / (ust - koyu) * 255;
+  c.putImageData(g, 0, 0);
+}
 const blobYap = (t, tur) => new Promise(r => t.toBlob(r, tur, 0.8));
 
 async function pdfOku(dosya, bildir) {
@@ -734,10 +818,12 @@ async function pdfOku(dosya, bildir) {
     for (let i = 1; i <= pdf.numPages; i++) sayfalar.push({ s: await pdf.getPage(i), don: 0, metin: [] });
     // İlk okuma işin %70'i sayılır; emin olmak için yapılan ek okumalar kalanı doldurur.
     let asama = { taban: 0, pay: .7, plan: 0, biten: 0 }, enCok = 0;
-    const oku = async (p, dpi, don = p.don, bolge, sil) => {
+    const oku = async (p, dpi, don = p.don, bolge, sil, net) => {
       const a = asama;
       a.plan++;
-      const t = await ciz(p.s, dpi, don, bolge, sil), b = await blobYap(t, "image/png");
+      const t = await ciz(p.s, dpi, don, bolge, sil);
+      if (net) netlestir(t);
+      const b = await blobYap(t, "image/png");
       t.width = t.height = 0;
       const { data } = await havuz.addJob("recognize", b, { rotateAuto: true });
       a.biten++;
@@ -751,19 +837,22 @@ async function pdfOku(dosya, bildir) {
         const m = await oku(p, 200, don);
         if (turBul([m])) { p.don = don; p.metin = [m, await oku(p, 300)]; return; }
       }
+      const m = await oku(p, 300, 0, TAM, false, true);      // çok soluk olabilir
+      if (turBul([m])) p.metin.push(m);
     }));
     const sonucAl = () => Hafiza.uygula(coz(sayfalar.map(p => p.metin)));
     const sorunlu = s => Object.values(s.alanlar).some(x => x.sorun);
     let sonuc = sonucAl();
-    // Emin değilse sormadan önce: imzasız hâli ve yalnızca numara bölgesi büyütülerek, sonra bir kez daha.
+    // Emin değilse sormadan önce: önce imzasız hâli ve büyütülmüş numara bölgesi, sonra netleştirilmiş hâli, en son bir kez daha.
     const turlar = [
       p => [oku(p, 250, p.don, TAM, true), ...(BOLGE[turBul(p.metin)] || []).map(b => oku(p, 400, p.don, b, true))],
+      p => [oku(p, 300, p.don, TAM, true, true), ...(BOLGE[turBul(p.metin)] || []).map(b => oku(p, 400, p.don, b, false, true))],
       p => [oku(p, 350), ...(BOLGE[turBul(p.metin)] || []).map(b => oku(p, 300, p.don, b))],
     ];
     for (const [i, tur] of turlar.entries()) {
       if (!sorunlu(sonuc)) break;
-      asama = { taban: [.7, .88][i], pay: [.18, .1][i], plan: 0, biten: 0 };
-      await Promise.all(sayfalar.map(async p => p.metin.push(...await Promise.all(tur(p)))));
+      asama = { taban: [.7, .82, .92][i], pay: [.12, .1, .07][i], plan: 0, biten: 0 };
+      await Promise.all(sayfalar.filter(p => !sayfaCoz(p.metin).bos).map(async p => p.metin.push(...await Promise.all(tur(p)))));
       sonuc = sonucAl();
     }
     return { sonuc, donler: sayfalar.map(p => p.don) };
@@ -826,6 +915,7 @@ async function duzelttir(kart, dosya, okuma, geri) {
   const { sonuc } = okuma, resimler = await resimle(dosya, okuma.donler);
   bekleyenler.delete(kart);
   kart.className = "kontrol";
+  Adet.goster();
   const girdiler = [], form = el("form");
   for (const [a, { deger, sorun }] of Object.entries(sonuc.alanlar)) {
     const g = el("input", { value: buyuk(deger), autocomplete: "off", spellcheck: false });
@@ -861,7 +951,7 @@ function kartSil(kart) {
   kart.remove();
   dugmeGuncelle();
 }
-function dugmeGuncelle() { temizleDugme.hidden = !liste.querySelector(".tamam,.hata"); }
+function dugmeGuncelle() { Adet.goster(); temizleDugme.hidden = !liste.querySelector(".tamam,.hata"); }
 // Yalnızca bitenleri siler; okunan ve düzeltme bekleyen evraklar kalır.
 temizleDugme.onclick = () => liste.querySelectorAll(".tamam,.hata").forEach(kartSil);
 
@@ -888,31 +978,51 @@ function logoKur(logo) {
   logo.append(govde);
   return govde;
 }
+/* Atılan dosyaların günlük ve genel sayısı; bu bilgisayarda hatırlanır. */
+const Adet = (() => {
+  const AD = "isaya-tara-adet", gun = () => new Date().toLocaleDateString("sv");
+  let k = {};
+  try { k = JSON.parse(localStorage.getItem(AD)) || {}; } catch {}
+  const goster = () => {
+    if (k.gun !== gun()) k = { ...k, gun: gun(), bugun: 0 };
+    const say = c => liste.querySelectorAll(c).length;
+    const ekran = [["kaydedildi", ".tamam"], ["sana soruluyor", ".kontrol"], ["izin bekliyor", ".bekler"], ["açılamadı", ".hata"]]
+      .map(([ad, c]) => [say(c), ad]).filter(([n]) => n).map(([n, ad]) => `${n} ${ad}`);
+    document.getElementById("adet").textContent = [`Bugün ${k.bugun} dosya attın, toplam ${k.toplam || 0}`, ...ekran].join(" · ");
+  };
+  return {
+    goster,
+    ekle(n) { goster(); k.bugun += n; k.toplam = (k.toplam || 0) + n; try { localStorage.setItem(AD, JSON.stringify(k)); } catch {} goster(); },
+  };
+})();
 /* 3D süre ve yüzde. Yüzde, kuyruktaki bütün evrakların ortak ilerlemesidir. */
 const Sayac = (() => {
   const G = { 0: "M10 0H30L40 10V54L30 64H10L0 54V10Z", 1: "M8 10L22 0V64", 2: "M0 10L10 0H30L40 10V24L0 56V64H42", 3: "M0 6L8 0H30L40 10V22L30 32H14M30 32L40 42V54L30 64H8L0 58",
     4: "M30 64V0L0 44H42", 5: "M40 0H4V28H30L40 38V54L30 64H8L0 58", 6: "M36 4L30 0H10L0 10V54L10 64H30L40 54V40L30 30H0", 7: "M0 0H40V8L14 64",
-    8: "M10 0H30L40 10V22L30 32H10L0 22V10ZM10 32L0 42V54L10 64H30L40 54V42L30 32", 9: "M4 60L10 64H30L40 54V10L30 0H10L0 10V24L10 34H40", ":": "M4 15V25M4 41V51", "%": "M40 0L6 64M2 10H14M32 54H44" };
+    8: "M10 0H30L40 10V22L30 32H10L0 22V10ZM10 32L0 42V54L10 64H30L40 54V42L30 32", 9: "M4 60L10 64H30L40 54V10L30 0H10L0 10V24L10 34H40", ":": "M4 15V25M4 41V51", "%": "M40 0L6 64M2 10H14M32 54H44",
+    "/": "M34 0L6 64", D: "M0 0H28L40 12V52L28 64H0Z", O: "M10 0H30L40 10V54L30 64H10L0 54V10Z", S: "M40 10L30 0H10L0 10V22L10 32H30L40 42V54L30 64H10L0 54", Y: "M0 0V18L20 36L40 18V0M20 36V64", A: "M0 64V12L12 0H28L40 12V64M0 38H40" };
   const en = h => h === ":" ? 24 : h === "1" ? 40 : 56;
-  const yaz = (m, x) => [...m].map(h => { const y = `<path d="${G[h]}" transform="translate(${x} 8)"/>`; x += en(h); return y; }).join("");
+  const yaz = (m, x, y = 8, olcek = 1) => [...m].map(h => { const p = `<path d="${G[h]}" transform="translate(${x} ${y}) scale(${olcek})"/>`; x += en(h) * olcek; return p; }).join("");
+  const boy = m => [...m].reduce((t, h) => t + en(h), 0) - 12;
   const kutu = document.getElementById("sayac"), KAT = 7;
-  kutu.innerHTML = Array.from({ length: KAT }, (_, n) => `<svg aria-hidden="true" class="${n === KAT - 1 ? "on" : ""}" style="--n:${n}" viewBox="0 0 560 118">
-    <g class="sure"></g><g class="yuzde"></g><path class="oluk" d="M4 102H556"/><path class="dolu" pathLength="100" d="M4 102H556"/></svg>`).join("");
+  kutu.innerHTML = Array.from({ length: KAT }, (_, n) => `<svg aria-hidden="true" class="${n === KAT - 1 ? "on" : ""}" style="--n:${n}" viewBox="0 0 560 186">
+    <g class="sure"></g><g class="yuzde"></g><g class="sure dosya"></g><g class="yuzde adet"></g><path class="oluk" d="M4 102H556"/><path class="dolu" pathLength="100" d="M4 102H556"/></svg>`).join("");
   let toplam = 0, biten = 0, simdi = 0, bas = 0, son = 0, saat, onceki = "";
   function goster() {
     const sn = Math.floor(((son || performance.now()) - (bas || performance.now())) / 1000), iki = n => String(n).padStart(2, "0");
     const oran = toplam ? Math.min(100, Math.floor((biten + simdi) / toplam * 100)) : 0;
-    const sure = `${iki(Math.floor(sn / 60) % 100)}:${iki(sn % 60)}`, yuzde = "%" + oran;
-    if (onceki === sure + yuzde) return;
-    onceki = sure + yuzde;
-    const x = 556 - [...yuzde].reduce((t, h) => t + en(h), 0) + 12;
-    kutu.querySelectorAll(".sure").forEach(g => g.innerHTML = yaz(sure, 4));
-    kutu.querySelectorAll(".yuzde").forEach(g => g.innerHTML = yaz(yuzde, x));
+    const sure = `${iki(Math.floor(sn / 60) % 100)}:${iki(sn % 60)}`, yuzde = "%" + oran, adet = toplam ? `${biten}/${toplam}` : "0";
+    if (onceki === sure + yuzde + adet) return;
+    onceki = sure + yuzde + adet;
+    kutu.querySelectorAll(".sure:not(.dosya)").forEach(g => g.innerHTML = yaz(sure, 4));
+    kutu.querySelectorAll(".yuzde:not(.adet)").forEach(g => g.innerHTML = yaz(yuzde, 556 - boy(yuzde)));
+    kutu.querySelectorAll(".adet").forEach(g => g.innerHTML = yaz(adet, 556 - boy(adet) * .72, 132, .72));
     kutu.style.setProperty("--oran", oran);
     kutu.setAttribute("aria-valuenow", oran);
-    kutu.setAttribute("aria-valuetext", `${yuzde}, geçen süre ${sure}`);
-    kutu.title = `Geçen süre ${sure}, ${yuzde} bitti`;
+    kutu.setAttribute("aria-valuetext", `${yuzde}, geçen süre ${sure}, ${toplam} dosyadan ${biten} tanesi bitti`);
+    kutu.title = `Geçen süre ${sure}, ${yuzde} bitti, ${toplam} dosyadan ${biten} tanesi tamam`;
   }
+  kutu.querySelectorAll(".dosya").forEach(g => g.innerHTML = yaz("DOSYA", 4, 132, .72));
   goster();
   return {
     ekle() {
@@ -1127,6 +1237,7 @@ const Isa = (() => {
 
 let sira = Promise.resolve();
 function ekle(dosyalar) {
+  Adet.ekle(dosyalar.length);
   for (const dosya of dosyalar) {
     const durum = el("div", { className: "durum", textContent: "Sırada" });
     const kart = el("li", {}, el("div", { className: "eski", textContent: dosya.name }), durum);
@@ -1178,11 +1289,12 @@ function hafizaGoster() {
   id("hafiza").replaceChildren(el("p", { textContent: l.length ? "Düzeltmelerinden öğrendiklerim. Yanlış öğrendiğimi silebilirsin."
     : "Henüz bir şey öğrenmedim. Bir ismi elle düzelttiğinde burada görünür." }),
     el("ul", {}, ...l.map(([k, x]) => el("li", {},
-      el("span", { textContent: x.deger ? `${x.ad}: ${x.eski ? x.eski + " → " : ""}${x.deger}` : `${x.ad}: ${TUR[x.tur]} evrakında yoksa sorma` }),
+      el("span", { textContent: x.deger ? `${x.ad}: ${x.eski ? x.eski + " → " : ""}${x.deger}${x.yerler ? Hafiza.kalan(x) ? " (bir isimde daha düzeltirsen hepsine uygularım)" : " (bütün isimlerde)" : ""}` : `${x.ad}: ${TUR[x.tur]} evrakında yoksa sorma` }),
       el("button", { type: "button", textContent: "Sil", onclick: () => { Hafiza.sil(k); hafizaGoster(); } })))));
 }
 id("hafiza-ac").onclick = () => { id("hafiza").hidden = !id("hafiza").hidden; id("hafiza-ac").setAttribute("aria-expanded", !id("hafiza").hidden); };
 hafizaGoster();
+Adet.goster();
 
 const temaDugme = [...document.querySelectorAll("[name=tema]")], renkGirdi = [...document.querySelectorAll("[data-renk]")];
 function temaGoster() {
