@@ -1040,7 +1040,9 @@ const parcaUrl = id => {
   document.getElementById(id).remove();
   return URL.createObjectURL(new Blob([b], { type: "text/javascript" }));
 };
-pdfjsLib.GlobalWorkerOptions.workerPort = new Worker(parcaUrl("pdf-isci"));
+// İşçi ortaktır ve hiç kapanmaz: her PDF kendi işçisini kapatsaydı o anda açılan başka PDF "worker is being destroyed" hatası verirdi
+const pdfIsci = new pdfjsLib.PDFWorker({ port: new Worker(parcaUrl("pdf-isci")) });
+const pdfAc = async dosya => pdfjsLib.getDocument({ data: await dosya.arrayBuffer(), worker: pdfIsci, isEvalSupported: false }).promise;
 // Sayfa açılınca motor arkada hazırlanır, ilk evrak beklemez
 setTimeout(() => motorAl().catch(() => {}), 600);
 let motor;
@@ -1193,7 +1195,7 @@ async function bosMu(p) {
 }
 async function pdfOku(dosya, bildir) {
   const havuz = await motorAl();
-  const pdf = await pdfjsLib.getDocument({ data: await dosya.arrayBuffer(), isEvalSupported: false }).promise;
+  const pdf = await pdfAc(dosya);
   try {
     const sayfalar = [];
     for (let i = 1; i <= pdf.numPages; i++) sayfalar.push({ s: await pdf.getPage(i), don: 0, metin: [] });
@@ -1278,19 +1280,19 @@ async function pdfOku(dosya, bildir) {
     }
     sonuc.ay = ayBul(sayfalar.map(p => p.metin), sonuc.tur);
     return { sonuc, donler: sayfalar.map(p => p.don) };
-  } finally { await pdf.destroy(); }      // beklenmezse hemen ardından açılan PDF "worker is being destroyed" hatası verir
+  } finally { await pdf.destroy(); }
 }
 
 /* Düzeltme ekranında gösterilecek sayfa resimleri */
 async function resimle(dosya, donler) {
-  const pdf = await pdfjsLib.getDocument({ data: await dosya.arrayBuffer(), isEvalSupported: false }).promise, resimler = [];
+  const pdf = await pdfAc(dosya), resimler = [];
   try {
     for (const [i, don] of donler.entries()) {
       const t = await ciz(await pdf.getPage(i + 1), 130, don);
       resimler.push(URL.createObjectURL(await blobYap(t, "image/jpeg")));
       t.width = t.height = 0;
     }
-  } finally { await pdf.destroy(); }      // beklenmezse hemen ardından açılan PDF "worker is being destroyed" hatası verir
+  } finally { await pdf.destroy(); }
   return resimler;
 }
 
