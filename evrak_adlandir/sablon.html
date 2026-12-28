@@ -167,9 +167,20 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--ana);outline-of
 .secim{display:grid;gap:8px;margin:10px 0}
 .secim button{display:grid;gap:3px;text-align:left;height:auto;padding:10px 14px;white-space:normal;overflow-wrap:anywhere}
 .secim span{color:var(--yazi);font-size:14px}
-.sayfalar{max-height:560px;overflow:auto;border:1px solid var(--cizgi);border-radius:6px}
-.sayfalar img{display:block;width:100%;border-bottom:1px solid var(--cizgi)}
+.bakis{display:flex;flex-direction:column;gap:8px;min-width:0;min-height:0}
+.arac{display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-size:14px}
+.arac button{padding:5px 9px;min-width:34px}
+.arac .oran{min-width:58px;font-variant-numeric:tabular-nums}
+.arac output{min-width:42px;text-align:center;font-variant-numeric:tabular-nums}
+.arac .buyut{margin-left:auto}
+.sayfalar{height:560px;overflow:auto;border:1px solid var(--cizgi);border-radius:6px;cursor:grab;touch-action:pan-x pan-y;overscroll-behavior:contain}
+.sayfalar.tut{cursor:grabbing}
+.sayfalar img{display:block;width:100%;border-bottom:1px solid var(--cizgi);user-select:none}
 @media(max-width:720px){.duzelt{grid-template-columns:1fr}}
+.duzelt.buyuk{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:16px;border:0;background:var(--kart);color:var(--yazi);overflow:auto}
+.duzelt.buyuk .sayfalar{flex:1;height:auto;min-height:0}
+@media(min-width:721px){.duzelt.buyuk{overflow:hidden;grid-template-rows:minmax(0,1fr)}.duzelt.buyuk form{overflow:auto;padding:4px}}
+@media(max-width:720px){.duzelt.buyuk .bakis{height:75vh;order:-1}}
 </style>
 <script>
 "use strict";
@@ -1295,11 +1306,12 @@ async function pdfOku(dosya, bildir) {
 }
 
 /* Düzeltme ekranında gösterilecek sayfa resimleri */
-async function resimle(dosya, donler) {
+async function resimle(dosya, donler, dpi = 130, yalniz = -1) {
   const pdf = await pdfAc(dosya), resimler = [];
   try {
     for (const [i, don] of donler.entries()) {
-      const t = await ciz(await pdf.getPage(i + 1), 130, don);
+      if (yalniz >= 0 && i !== yalniz) continue;
+      const t = await ciz(await pdf.getPage(i + 1), dpi, don);
       resimler.push(URL.createObjectURL(await blobYap(t, "image/jpeg")));
       t.width = t.height = 0;
     }
@@ -1316,6 +1328,81 @@ function indir(dosya, ad) {
   const url = URL.createObjectURL(dosya), a = el("a", { href: url, download: ad });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+/* Sayfa bakıcısı: tekerlek imlecin olduğu yeri yakınlaştırır, basılı tutup sürüklemek gezdirir. Yakınlaşınca görünen sayfa daha net çizilir. */
+function sayfaBakici(dosya, donler, resimler) {
+  const EN_COK = 6, imgler = resimler.map((src, i) => el("img", { src, alt: `Sayfa ${i + 1}`, draggable: false })), net = new Set();
+  const ic = el("div", {}, ...imgler), kutu = el("div", { className: "sayfalar", tabIndex: 0, title: "Tekerlekle yakınlaştır, basılı tutup sürükle" }, ic);
+  const sayfa = el("output"), dugme = (textContent, ad, onclick, className = "") => el("button", { type: "button", textContent, title: ad, ariaLabel: ad, className, onclick });
+  const oran = dugme("%100", "Sayfayı genişliğe sığdır", () => yakinlas(1), "oran");
+  let kat = 1, zaman;
+  const simdiki = () => { const y = kutu.scrollTop + kutu.clientHeight / 3; return Math.max(0, imgler.findLastIndex(r => r.offsetTop - ic.offsetTop <= y)); };
+  const goster = () => { oran.textContent = `%${Math.round(kat * 100)}`; sayfa.textContent = `${simdiki() + 1} / ${imgler.length}`; };
+  const netlestirSayfa = async () => {
+    const i = simdiki();
+    if (kat < 1.3 || net.has(i)) return;
+    net.add(i);
+    try {
+      const [src] = await resimle(dosya, donler, 260, i), eski = imgler[i].src;
+      if (!kutu.isConnected) return URL.revokeObjectURL(src);
+      imgler[i].src = src;
+      await imgler[i].decode().catch(() => {});
+      URL.revokeObjectURL(eski);
+    } catch { net.delete(i); }
+  };
+  const bekle = () => { goster(); clearTimeout(zaman); zaman = setTimeout(netlestirSayfa, 250); };
+  // x, y: kutunun içinde sabit kalacak nokta
+  const yakinlas = (yeni, x = kutu.clientWidth / 2, y = kutu.clientHeight / 2) => {
+    yeni = Math.min(EN_COK, Math.max(1, yeni));
+    if (yeni === kat) return false;
+    const sol = (kutu.scrollLeft + x) / kat, ust = (kutu.scrollTop + y) / kat;
+    kat = yeni;
+    ic.style.width = kat * 100 + "%";
+    kutu.scrollTo(sol * kat - x, ust * kat - y);
+    bekle();
+    return true;
+  };
+  const yer = o => { const k = kutu.getBoundingClientRect(); return [o.clientX - k.left - kutu.clientLeft, o.clientY - k.top - kutu.clientTop]; };
+  kutu.addEventListener("wheel", o => {
+    if (o.shiftKey) return;      // Shift basılıyken tekerlek kaydırır
+    const adim = o.deltaY * (o.deltaMode ? 33 : 1);
+    // En küçük boydayken geri çevrilirse sayfanın kendisi kayar
+    if (yakinlas(kat * Math.exp(-Math.max(-240, Math.min(240, adim)) * (o.ctrlKey && Math.abs(adim) < 50 ? .01 : .002)), ...yer(o)) || adim < 0) o.preventDefault();
+  }, { passive: false });
+  kutu.addEventListener("scroll", bekle, { passive: true });
+  kutu.addEventListener("dblclick", o => yakinlas(kat > 1.05 ? 1 : 2.5, ...yer(o)));
+  let tut = null;
+  kutu.addEventListener("pointerdown", o => {
+    const [x, y] = yer(o);
+    if (o.button || o.pointerType === "touch" || x > kutu.clientWidth || y > kutu.clientHeight) return;      // kaydırma çubuğu kendi işini yapar
+    tut = [o.clientX, o.clientY, kutu.scrollLeft, kutu.scrollTop];
+    kutu.setPointerCapture(o.pointerId); kutu.classList.add("tut");
+  });
+  kutu.addEventListener("pointermove", o => { if (tut) kutu.scrollTo(tut[2] + tut[0] - o.clientX, tut[3] + tut[1] - o.clientY); });
+  for (const a of ["pointerup", "pointercancel"]) kutu.addEventListener(a, () => { tut = null; kutu.classList.remove("tut"); });
+  kutu.addEventListener("keydown", o => {
+    const k = { "+": kat * 1.3, "=": kat * 1.3, "-": kat / 1.3, "0": 1 }[o.key];
+    if (k && !o.ctrlKey) { yakinlas(k); o.preventDefault(); }
+  });
+  const git = n => { const r = imgler[Math.min(imgler.length - 1, Math.max(0, simdiki() + n))]; kutu.scrollTo(kutu.scrollLeft, r.offsetTop - ic.offsetTop); };
+  // Büyük ekran: alanlar solda kalır, sayfa ekranın gerisini kaplar
+  const buyut = dugme("Büyük ekran", "Sayfayı bütün ekranda aç", () => {
+    const d = kutu.closest(".duzelt"), ac = !d.classList.contains("buyuk"), eskiEn = kutu.clientWidth, [sol, ust] = [kutu.scrollLeft, kutu.scrollTop];
+    d.classList.toggle("buyuk", ac);
+    if (ac) { d.popover = "manual"; d.showPopover(); } else { d.hidePopover(); d.removeAttribute("popover"); }
+    buyut.textContent = ac ? "Küçült (Esc)" : "Büyük ekran";
+    buyut.title = buyut.ariaLabel = ac ? "Listeye dön" : "Sayfayı bütün ekranda aç";
+    const c = kutu.clientWidth / eskiEn;
+    kutu.scrollTo(sol * c, ust * c);
+    bekle();
+    if (ac) d.onkeydown = o => { if (o.key === "Escape") { o.preventDefault(); buyut.click(); } };
+    else { d.onkeydown = null; d.scrollIntoView({ block: "nearest" }); }
+    kutu.focus({ preventScroll: true });
+  }, "buyut");
+  for (const r of imgler) r.addEventListener("load", goster);      // boylar resimler gelince belli olur
+  return el("div", { className: "bakis" }, el("div", { className: "arac" },
+    dugme("−", "Uzaklaştır", () => yakinlas(kat / 1.3)), oran, dugme("+", "Yakınlaştır", () => yakinlas(kat * 1.3)),
+    ...(imgler.length > 1 ? [dugme("‹", "Önceki sayfa", () => git(-1)), sayfa, dugme("›", "Sonraki sayfa", () => git(1))] : []), buyut), kutu);
 }
 const bekleyenler = new Map();      // kart -> klasör izni gelince kaydet
 const resimSil = kart => kart.querySelectorAll("img").forEach(r => URL.revokeObjectURL(r.src));
@@ -1437,8 +1524,7 @@ async function duzelttir(kart, dosya, okuma, geri) {
     el("div", { className: "eski", textContent: dosya.name }),
     el("div", { className: "durum", textContent: geri ? "Adı düzelt. İsim değişikliğini hafızama alırım."
       : "Emin olamadım. İşaretli alanları sayfaya bakıp düzelt, evrakta olmayanı boş bırak." }),
-    el("div", { className: "duzelt" }, form, el("div", { className: "sayfalar", tabIndex: 0 },
-      ...resimler.map((src, i) => el("img", { src, alt: `Sayfa ${i + 1}` })))));
+    el("div", { className: "duzelt" }, form, sayfaBakici(dosya, okuma.donler, resimler)));
 }
 
 const liste = document.getElementById("liste"), temizleDugme = document.getElementById("temizle");
