@@ -1164,6 +1164,14 @@ function netlestir(kaynak, egim, bulanik) {
 }
 const blobYap = (t, tur) => new Promise(r => t.toBlob(r, tur, 0.8));
 
+/* Boş arka yüz mü: kenarlar dışında koyu nokta yok denecek kadar az */
+async function bosMu(p) {
+  const t = await kes(p, 40, 0), G = t.width, Y = t.height, d = t.getContext("2d").getImageData(0, 0, G, Y).data;
+  let koyu = 0, n = 0;
+  for (let y = Y * .06 | 0; y < Y * .94; y++) for (let x = G * .06 | 0; x < G * .94; x++) { n++; if (d[(y * G + x) * 4 + 1] < 150) koyu++; }
+  t.width = t.height = 0;
+  return koyu < n * .0008;
+}
 async function pdfOku(dosya, bildir) {
   const havuz = await motorAl();
   const pdf = await pdfjsLib.getDocument({ data: await dosya.arrayBuffer(), isEvalSupported: false }).promise;
@@ -1192,31 +1200,39 @@ async function pdfOku(dosya, bildir) {
       p.metin = [await oku(p, 200, 0, UST)];
       let c = sayfaCoz(p.metin);
       if (c.ek) return;
-      if (!c.tur && bilinenEk(p.metin[0])) { p.ekSayfa = true; return; }
+      // SAP belgesi, form, irsaliye ve tutanak ilk bakışta tanınır (2417 sayfada 5 kaçak). Okunaklı olup tanınmayan sayfa ektir: hemen geçilir.
+      if (!c.tur && (bilinenEk(p.metin[0]) || okunakli(p.metin[0]))) return;
+      if (!c.tur && !/[\p{L}\d]{3}/u.test(p.metin[0]) && await bosMu(p)) return;
       if (c.tur) {      // ikinci okuma yalnız numaraların bulunduğu bölgeden; firma irsaliyesinin düzeni belli olmaz, tamamı okunur
         p.tablo = c.tur === "irsaliye";
-        const bolge = p.tablo && c.unvan.size ? [TAM] : BOLGE[c.tur];
-        const [bir, iki] = await Promise.all([Promise.all(bolge.map(b => oku(p, 300, 0, b))), p.tablo && oku(p, 400, 0, bolge[0] === TAM ? UST_YARI : bolge[0])]);
-        p.metin.push(bir.join("\n"), ...(iki ? [iki] : []));
+        // İrsaliyenin ayrıntılı okuması bekletilir: numarası SAP belgesindekiyle hemen tutarsa gerek kalmaz
+        p.firmaIrs = p.tablo && c.unvan.size > 0;
+        if (!p.firmaIrs) p.metin.push((await Promise.all((p.tablo ? BOLGE.irsaliye.slice(0, 1) : BOLGE[c.tur]).map(b => oku(p, 300, 0, b)))).join("\n"));
         return;
       }
-      p.metin = [await oku(p, 200)];
-      c = sayfaCoz(p.metin);
-      if (c.bos || c.ek) return;
-      if (!c.tur && (yaziliMi(p.metin[0]) || bilinenEk(p.metin[0]))) { p.ekSayfa = true; return; }      // düz duran, okunaklı ama bizim belgelerden değil
-      p.metin.push(await oku(p, 300));
-      if (turBul(p.metin)) return;
-      if (okunakli(p.metin[0]) && okunakli(p.metin[1])) { p.ekSayfa = true; return; }      // iki okumada da düz ve okunaklı, tanınmıyorsa ektir; çevirip denemeye gerek yok
-      for (const don of [180, 90, 270]) {      // sayfa ters veya yan taranmış olabilir
-        const m = await oku(p, 200, don);
-        if (turBul([m])) { p.don = don; p.metin = [m, await oku(p, 300)]; return; }
-      }
-      const m = await oku(p, 300, 0, TAM, false, 1.6);      // çok soluk olabilir
-      if (turBul([m])) p.metin.push(m);
+      // Okunaksız: ya kantar fişi, fotoğraf, el yazısı gibi bir ek ya da ters, yan veya soluk taranmış bir belgemizdir. Belgemizse üst kısmından tanınır.
+      const YON = [180, 90, 270], [soluk, ...yonler] = await Promise.all([oku(p, 300, 0, UST, false, 1.6), ...YON.map(d => oku(p, 200, d, UST))]);
+      const yon = yonler.findIndex(m => turBul([m]));
+      if (yon >= 0) { p.don = YON[yon]; p.metin = [yonler[yon], await oku(p, 300)]; return; }
+      // Numaralarımıza benzer bir şey görünüyorsa bizim olabilir, tamamı okunur
+      if (turBul([soluk]) || turBul([p.metin[0], soluk]) || /(?<!\d)(49[013]\d{7}|50000\d{5})(?!\d)|AAA ?20\d\d/.test(p.metin[0] + soluk)) p.metin.push(soluk, ...await Promise.all([oku(p, 200, 0, TAM), oku(p, 300, 0, TAM)]));
     }));
     const sonucAl = () => Hafiza.uygula(coz(sayfalar.map(p => p.metin)));
     const sorunlu = s => Object.values(s.alanlar).some(x => x.sorun);
     let sonuc = sonucAl();
+    const irsler = sayfalar.filter(p => p.tablo);
+    if (irsler.length) {
+      const fisler = new Set(sayfalar.flatMap(p => turBul(p.metin) === "belge" ? [...sayfaCoz(p.metin).irsaliye.keys()] : []));
+      if (sorunlu(sonuc) || !irsler.some(p => [...sayfaCoz(p.metin).irsaliye.keys()].some(d => fisler.has(d)))) {
+        await Promise.all(irsler.map(async p => {
+          if (p.firmaIrs) return p.metin.push(...await Promise.all([oku(p, 300, 0, TAM), oku(p, 400, 0, UST_YARI)]));
+          const [sap, no] = await Promise.all([oku(p, 300, 0, BOLGE.irsaliye[1]), oku(p, 400, 0, BOLGE.irsaliye[0])]);
+          p.metin[1] += "\n" + sap;
+          p.metin.push(no);
+        }));
+        sonuc = sonucAl();
+      }
+    }
     // Emin değilse sormadan önce: önce imzasız hâli ve büyütülmüş numara bölgesi, sonra netleştirilmiş hâli, en son bir kez daha.
     const turlar = [
       p => [oku(p, 250, p.don, TAM, true), ...(BOLGE[turBul(p.metin)] || []).map(b => oku(p, 400, p.don, b, true))],
