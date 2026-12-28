@@ -104,6 +104,8 @@ Public Sub AKSORA_ANA_PANEL_UYGULA()
                 V11_BUTON s, RGB(241, 251, 255), RGB(99, 201, 235), RGB(14, 62, 100), 10, False
             Case "btncdp", "btnepp", "btnilce", "btnyuk"
                 V11_BUTON s, RGB(16, 57, 94), RGB(65, 179, 220), vbWhite, 10, False
+            Case "btnirsaliye"
+                V11_BUTON s, RGB(16, 57, 94), RGB(65, 179, 220), vbWhite, 14, False
             Case Else
                 If Left$(nM, 2) = "go" Then
                     V11_BUTON s, RGB(236, 250, 255), RGB(112, 195, 228), RGB(15, 68, 106), 9, False
@@ -658,7 +660,7 @@ End Sub
 ' Ana panel (malzeme ve musteri): orta siradaki uc buyuk dugme guncelleme dugmelerinin
 ' (dolayisiyla kartlarin) ayni sol/sag cizgisine oturur. Dort sutunda TUM STOK iki sutun kaplar.
 Public Sub AKSORA_PANEL_ORTA_HIZALA(ByVal ws As Worksheet)
-    Dim sap As Shape, tum As Shape, ara As Shape, c1 As Shape, c2 As Shape, c3 As Shape, c4 As Shape
+    Dim sap As Shape, tum As Shape, ara As Shape, c1 As Shape, c2 As Shape, c3 As Shape, c4 As Shape, irs As Shape
     On Error Resume Next
     Set sap = ws.Shapes("btnBaglantiKontrol"): Set tum = ws.Shapes("btnTumStok")
     Set ara = ws.Shapes("btnMalzemeAraPanel")
@@ -667,8 +669,15 @@ Public Sub AKSORA_PANEL_ORTA_HIZALA(ByVal ws As Worksheet)
     If sap Is Nothing Or tum Is Nothing Or ara Is Nothing Or c1 Is Nothing Or c3 Is Nothing Or c4 Is Nothing Then Exit Sub
     sap.Left = c1.Left: sap.Width = c1.Width
     ara.Left = c4.Left: ara.Width = c4.Width
+    ' IRSALIYE sabit dugmesi varsa TUM STOK yalniz EPP sutununu, IRSALIYE ILCE sutununu kaplar.
+    Set irs = Nothing
+    Set irs = ws.Shapes("btnIrsaliye")
     If c2 Is Nothing Then
         tum.Left = c3.Left: tum.Width = c3.Width
+    ElseIf Not irs Is Nothing Then
+        tum.Left = c2.Left: tum.Width = c2.Width
+        irs.Left = c3.Left: irs.Width = c3.Width
+        irs.top = tum.top: irs.Height = tum.Height
     Else
         tum.Left = c2.Left: tum.Width = c3.Left + c3.Width - c2.Left
     End If

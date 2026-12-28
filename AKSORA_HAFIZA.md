@@ -1133,3 +1133,11 @@ AKSORA\KAYITLAR           AKSORA_SAP_TESHIS.txt, AKSORA_BIRIM/TASARIM_ONCESI_* y
 - 28.12 (2): İRSALİYE formu: yazılan her kutu Türkçe büyük harfe çevrilir (Workbook_SheetChange → AKSORA_IRS_DEGISTI).
   Hedef yazılınca hafızadaki alıcı otomatik gelir; hafıza boşsa MERKEZ KA → N.ÖZTÜRK ile başlar (IRS_HAFIZA_HAZIRLA).
   Tür İRSALİYESİZ seçilince şoför/TC/plaka satırları (16-18) gizlenir. Düğmeler 12-15. satırlarda (gizlemeden etkilenmez).
+- 28.12 (3) BAKIM: 117 düğme makrosunun hepsi var ve doğru bağlı ([0]! = bu kitap); statik inceleme (Excel/SAP burada çalıştırılamaz).
+  Bulgu 1: PANEL_ILCE_GUNCELLE / PANEL_YUKLENICI_GUNCELLE iş yapılmasa da "tamamlandı" diyordu → C2 (güncelleme tarihi) kontrolü eklendi (CDP/EPP gibi).
+  Bulgu 2: bir güncelleme sürerken basılan güncelleme düğmeleri sessizce çıkıyordu ("çalışmıyor" hissi) → AKSORA_MESGUL_UYAR (modAKSORA_PANEL)
+  kısa bilgi verir; yönetim merkezi toplu çalışmasında (AKSORA_ADMIN_TOPLU) sessiz kalır. Sayfa olay modülleri (Sayfa*.txt) sessiz kalmaya devam eder.
+  Bulgu 3: AKSORA_STOK_SAYFA_GUNCELLE tanımsız sayfada sessiz çıkıyordu → bilgi mesajı.
+  İRSALİYE: alt sıradaki goIrsaliye kaldırıldı; ANA PANEL orta sırada sabit btnIrsaliye (L15:O18, lacivert, 14 pt). TÜM STOK G15:J18'e daraldı.
+  Açılışta AKSORA_IRS_DUGME_SABITLE bir kez kurar (imza AKSORA_IRS_SABIT_V1); AKSORA_PANEL_ORTA_HIZALA btnIrsaliye varsa TÜM STOK'u EPP, İRSALİYE'yi İLÇE sütununa oturtur.
+  Alt sıra 11 düğme (T_AltSiraHizala).

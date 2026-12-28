@@ -63,6 +63,8 @@ Private Sub Workbook_Open()
     On Error Resume Next
     AKSORA_HAFIF_KORUMALARI_YENILE
     Err.Clear
+    AKSORA_IRS_DUGME_SABITLE
+    Err.Clear
     On Error GoTo Hata
     AKSORA_IMZA_DOGRULA
     On Error Resume Next

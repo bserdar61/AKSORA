@@ -433,7 +433,7 @@ Public Sub AKSORA_BUTUN_ILLERI_GUNCELLE()
     Dim basarili As Boolean, canliGuncel As Boolean, Hata As String, sayfa As Worksheet
     Dim adres As String, satir As Long, sutun As Long, basladi As Boolean
     Dim toplamBas As Double, arayuzBas As Double
-    If AKSORA_V11_MESGUL Then Exit Sub
+    If AKSORA_MESGUL_UYAR(AKSORA_V11_MESGUL) Then Exit Sub
     If AKSORA_YAYIN_MODU() Then AKSORA_YAYIN_UYARI: Exit Sub
     If Not AKSORA_ADMIN_TOPLU Then
         If MsgBox("Beþ ilin stoklarý SAP'den sýrayla alýnacak." & vbCrLf & _
@@ -1443,7 +1443,7 @@ End Sub
 Public Sub AKSORA_KARS_BUTUN_ILLER()
     Dim ws As Worksheet
     AKSORA_BUTUN_ILLERI_GUNCELLE
-    If AKSORA_V11_MESGUL Then Exit Sub
+    If AKSORA_MESGUL_UYAR(AKSORA_V11_MESGUL) Then Exit Sub
     On Error GoTo Hata
     STOK_KARS_PANEL_AC
     Set ws = AKSORA_SAYFA("STOK_KARÞILAÞTIRMA")

@@ -469,7 +469,7 @@ End Sub
 ' Dugmeye gore kapsam: C = CDP, E = EPP (her biri D depolari + ilce depolari).
 Public Sub AKSORA_SEBEKE_GUNCELLE()
     Dim cagiran As String, kapsam As String, bilgi As String, ac As Boolean
-    If AKSORA_V11_MESGUL Or mYCalisiyor Then Exit Sub
+    If AKSORA_MESGUL_UYAR(AKSORA_V11_MESGUL Or mYCalisiyor) Then Exit Sub
     On Error Resume Next
     cagiran = CStr(application.Caller)
     On Error GoTo 0
@@ -593,7 +593,7 @@ End Function
 Public Sub AKSORA_SEBEKE_BUTUN_ILLER()
     Dim il As Variant, bilgi As String, sonuc As String, adet As Long, bas As Double, sure As Double
     Dim hataMetni As String, metin As String, sc As Boolean, adim As Long, kart As Boolean
-    If AKSORA_V11_MESGUL Or mYCalisiyor Or mYToplu Then Exit Sub
+    If AKSORA_MESGUL_UYAR(AKSORA_V11_MESGUL Or mYCalisiyor Or mYToplu) Then Exit Sub
     If Not AKSORA_ADMIN_TOPLU Then
         If MsgBox("Beþ ilin (Artvin, Trabzon, Gümüþhane, Giresun, Rize) CDP ve EPP depo stoklarý ile seri numaralarý SAP'den güncellenecek. Devam edilsin mi?", _
             vbYesNo + vbQuestion, "AKSORA | Þebeke Birimi") <> vbYes Then Exit Sub

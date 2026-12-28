@@ -235,6 +235,7 @@ End Sub
 
 Public Sub PANEL_TUM_STOKLARI_GUNCELLE()
     Dim no As Long, metin As String
+    If AKSORA_MESGUL_UYAR(AKSORA_V11_MESGUL) Then Exit Sub
     On Error GoTo Hata
     AKHZ_TEMIZLE
     AKSORA_PANEL_GUNCELLENIYOR "CDP,EPP,ILCE,YUK"
@@ -252,6 +253,18 @@ Hata:
 End Sub
 
 ' Guncelleme oncesi/sonrasi stok tarihi (C2): degismediyse guncelleme yapilamamistir.
+' Bir guncelleme surerken basilan dugme artik sessizce hicbir sey yapmaz gibi gorunmez: kisa bilgi verilir.
+' Yonetim merkezinin toplu calismasinda (birimler sirayla) uyari gosterilmez.
+Public Function AKSORA_MESGUL_UYAR(ByVal mesgul As Boolean) As Boolean
+    If Not mesgul Then Exit Function
+    AKSORA_MESGUL_UYAR = True
+    If AKSORA_ADMIN_TOPLU Then Exit Function
+    On Error Resume Next
+    application.ScreenUpdating = True
+    MsgBox "Þu anda baþka bir AKSORA güncellemesi çalýþýyor." & vbCrLf & vbCrLf & _
+        "O iþlem bitince düðmeye tekrar basýn.", vbInformation, "AKSORA"
+End Function
+
 Private Function PANEL_C2(ByVal ad As String) As String
     On Error Resume Next
     PANEL_C2 = CStr(ThisWorkbook.Worksheets(ad).Range("C2").Value2)
@@ -260,6 +273,7 @@ End Function
 
 Public Sub PANEL_CDP_GUNCELLE()
     Dim bas As Double, sessiz As Boolean, no As Long, metin As String, eski As String
+    If AKSORA_MESGUL_UYAR(AKSORA_V11_MESGUL) Then Exit Sub
     sessiz = ANA_SESSIZ_MOD
     eski = PANEL_C2("CDP_STOK")
     On Error GoTo Hata
@@ -293,6 +307,7 @@ End Sub
 
 Public Sub PANEL_EPP_GUNCELLE()
     Dim bas As Double, sessiz As Boolean, no As Long, metin As String, eski As String
+    If AKSORA_MESGUL_UYAR(AKSORA_V11_MESGUL) Then Exit Sub
     sessiz = ANA_SESSIZ_MOD
     eski = PANEL_C2("EPP_STOK")
     On Error GoTo Hata
@@ -325,8 +340,11 @@ Hata:
 End Sub
 
 Public Sub PANEL_ILCE_GUNCELLE()
-    Dim bas As Double, sessiz As Boolean, no As Long, metin As String
+    Dim bas As Double, sessiz As Boolean, no As Long, metin As String, eski As String
+    If AKSORA_MESGUL_UYAR(AKSORA_V11_MESGUL) Then Exit Sub
     sessiz = ANA_SESSIZ_MOD
+    ' Guncelleme tarihi (C2) degismediyse is yapilmamistir: "tamamlandi" denmez.
+    eski = PANEL_C2("ÝLÇE_STOK")
     On Error GoTo Hata
     AKHZ_TEMIZLE
     AKSORA_PANEL_GUNCELLENIYOR "ILCE"
@@ -338,6 +356,11 @@ Public Sub PANEL_ILCE_GUNCELLE()
     AKSORA_PANEL_SURE_KAYDET bas
     AKSORA_PANEL_CANLI = False: AKSORA_PANEL_KART_KAPAT
     AKSORA_ANA_PANEL_GOSTER
+    If PANEL_C2("ÝLÇE_STOK") = eski Then
+        MsgBox "Ýlçe stoklarý güncellenemedi; mevcut veriler deðiþtirilmedi." & vbCrLf & vbCrLf & _
+            "SAP GUI açýk ve doðru sisteme giriþ yapýlmýþ olmalý.", vbExclamation, "AKSORA"
+        Exit Sub
+    End If
     MsgBox "Ýlçe stok güncellemesi tamamlandý." & vbCrLf & vbCrLf & _
         "Süre: " & AKSORA_SAYI_METNI(AKSORA_PANEL_SON_SURE(), "0.00") & " sn", vbInformation, "AKSORA"
     Exit Sub
@@ -352,8 +375,11 @@ Hata:
 End Sub
 
 Public Sub PANEL_YUKLENICI_GUNCELLE()
-    Dim bas As Double, sessiz As Boolean, no As Long, metin As String
+    Dim bas As Double, sessiz As Boolean, no As Long, metin As String, eski As String
+    If AKSORA_MESGUL_UYAR(AKSORA_V11_MESGUL) Then Exit Sub
     sessiz = ANA_SESSIZ_MOD
+    ' Guncelleme tarihi (C2) degismediyse is yapilmamistir: "tamamlandi" denmez.
+    eski = PANEL_C2("YÜKLENÝCÝ_STOK")
     On Error GoTo Hata
     AKHZ_TEMIZLE
     AKSORA_PANEL_GUNCELLENIYOR "YUK"
@@ -365,6 +391,11 @@ Public Sub PANEL_YUKLENICI_GUNCELLE()
     AKSORA_PANEL_SURE_KAYDET bas
     AKSORA_PANEL_CANLI = False: AKSORA_PANEL_KART_KAPAT
     AKSORA_ANA_PANEL_GOSTER
+    If PANEL_C2("YÜKLENÝCÝ_STOK") = eski Then
+        MsgBox "Yüklenici stoklarý güncellenemedi; mevcut veriler deðiþtirilmedi." & vbCrLf & vbCrLf & _
+            "SAP GUI açýk ve doðru sisteme giriþ yapýlmýþ olmalý.", vbExclamation, "AKSORA"
+        Exit Sub
+    End If
     MsgBox "Yüklenici stok güncellemesi tamamlandý." & vbCrLf & vbCrLf & _
         "Süre: " & AKSORA_SAYI_METNI(AKSORA_PANEL_SON_SURE(), "0.00") & " sn", vbInformation, "AKSORA"
     Exit Sub
@@ -1911,7 +1942,7 @@ End Sub
 Public Sub AKSORA_STOK_SAYFA_GUNCELLE()
     Dim ws As Worksheet, ad As String, bas As Double, sessiz As Boolean, no As Long, metin As String
     Dim ev As Boolean, baslik As String, eski As String, kart As Boolean
-    If AKSORA_V11_MESGUL Then Exit Sub
+    If AKSORA_MESGUL_UYAR(AKSORA_V11_MESGUL) Then Exit Sub
     Set ws = ActiveSheet
     ad = AKFIX_NORMAL(ws.Name)
     eski = PANEL_C2(ws.Name)
@@ -1930,7 +1961,10 @@ Public Sub AKSORA_STOK_SAYFA_GUNCELLE()
         Case "STOKLAR": baslik = "Normal stok (CDP + EPP)": ANA_NORMAL_STOK_GUNCELLE_V2
         Case "ILCE_STOK": baslik = "Ýlçe stok": ILCE_STOK_GUNCELLE_V2
         Case "YUKLENICI_STOK": baslik = "Yüklenici stok": YUKLENICI_STOK_GUNCELLE_V2
-        Case Else: ANA_SESSIZ_MOD = sessiz: Exit Sub
+        Case Else
+            ANA_SESSIZ_MOD = sessiz
+            MsgBox "Bu sayfa için SAP güncellemesi tanýmlý deðil: " & ws.Name, vbInformation, "AKSORA"
+            Exit Sub
     End Select
     ANA_SESSIZ_MOD = sessiz
     AKSORA_PANEL_SURE_KAYDET bas

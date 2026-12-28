@@ -1749,7 +1749,7 @@ End Sub
 ' Musteri birimi: secili ilin (Artvin 7155, Trabzon 7152) stoklari SAP'den alinir.
 Public Sub AKSORA_MUSTERI_7155_GUNCELLE()
     Dim bilgi As String
-    If mCalisiyor Or AKSORA_V11_MESGUL Then Exit Sub
+    If AKSORA_MESGUL_UYAR(mCalisiyor Or AKSORA_V11_MESGUL) Then Exit Sub
     mIlKod = vbNullString
     If Not AKSORA_MUSTERI_IL_DESTEK(MS_IlKod()) Then
         MsgBox "Bu il için müþteri depo tanýmlarý henüz yok: " & MS_IlKod(), vbExclamation, "AKSORA": Exit Sub

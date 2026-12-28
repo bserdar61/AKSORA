@@ -1,5 +1,6 @@
 Attribute VB_Name = "modAKSORA_TASARIM"
 Option Explicit
+Private Const IRS_SABIT_IMZA As String = "AKSORA_IRS_SABIT_V1"
 
 Private Const etiket As String = "_AKSORA_TASARIM_P1S2R1"
 Private Const AKT_PREFIX As String = "AKT1_"
@@ -253,6 +254,8 @@ Private Sub T_Panel(ByVal ws As Worksheet)
         If Len(s.OnAction) > 0 Then
             If n = "btntumstok" Then
                 T_Buton s, RGB(0, 110, 94), vbWhite, 14
+            ElseIf n = "btnirsaliye" Then
+                T_Buton s, RGB(16, 57, 94), vbWhite, 14
             ElseIf Left$(n, 2) = "go" Or InStr(n, "baglanti") > 0 Or InStr(n, "malzeme") > 0 Then
                 T_Buton s, RGB(244, 251, 255), RGB(16, 57, 94), 9
             ElseIf n <> "aksora15_il_degistir" Then
@@ -710,6 +713,63 @@ Private Sub T_Ikon(ByVal ws As Worksheet, ByVal kod As String, ByVal x As Double
     End If
 End Sub
 
+' Alt sayfa dugmeleri (11 adet) B25:T26 boyunca esit dagitilir.
+Private Sub T_AltSiraHizala(ByVal ws As Worksheet)
+    Dim s As Shape, r As Range, ad As Variant, i As Long, bw As Double
+    Set r = ws.Range("B25:T26")
+    bw = (r.Width - 10 * 8) / 11
+    i = 0
+    For Each ad In Array("goStok", "goRapor", "goCDP", "goEPP", "goIlce", "goYuk", "goStokKarsilastir", "goAtilStok", "goSatinalma", "goTransfer", "goSapKontrol")
+        Set s = T_Sekil(ws, CStr(ad))
+        If Not s Is Nothing Then T_Yerlestir s, r.Left + i * (bw + 8), r.top + 1, bw, r.Height - 2
+        i = i + 1
+    Next ad
+End Sub
+
+' IRSALIYE hizli dugmesi: TUM STOKLARI GUNCELLE ile MALZEME ARAMA arasinda (L15:O18), ayni boyda sabit.
+Private Sub T_IrsaliyeSabit(ByVal ws As Worksheet)
+    Dim s As Shape, r As Range
+    Set s = T_Sekil(ws, "goIrsaliye")
+    If Not s Is Nothing Then s.Delete
+    Set s = T_Sekil(ws, "btnIrsaliye")
+    If s Is Nothing Then
+        Set s = T_Sekil(ws, "btnCDP")
+        If s Is Nothing Then Exit Sub
+        Set s = s.Duplicate
+        s.Name = "btnIrsaliye"
+    End If
+    s.TextFrame2.TextRange.Text = "ÝRSALÝYE"
+    s.OnAction = "'" & Replace(ThisWorkbook.Name, "'", "''") & "'!AKSORA_IRSALIYE_AC"
+    s.AlternativeText = IRS_SABIT_IMZA
+    T_Buton s, RGB(16, 57, 94), vbWhite, 14
+    Set r = ws.Range("L15:O18")
+    T_Yerlestir s, r.Left, r.top + 1, r.Width, r.Height - 2
+    Set s = T_Sekil(ws, "btnTumStok")
+    If Not s Is Nothing Then
+        Set r = ws.Range("G15:J18")
+        T_Yerlestir s, r.Left, r.top + 1, r.Width, r.Height - 2
+    End If
+End Sub
+
+' Acilista bir kez: mevcut dosyadaki ANA PANEL'e IRSALIYE sabit dugmesi kurulur (kuruluysa hemen cikar).
+Public Sub AKSORA_IRS_DUGME_SABITLE()
+    Dim ws As Worksheet, s As Shape, cizim As Boolean, icerik As Boolean, acildi As Boolean
+    On Error GoTo Son
+    Set ws = ThisWorkbook.Worksheets("ANA PANEL")
+    Set s = T_Sekil(ws, "btnIrsaliye")
+    If Not s Is Nothing Then
+        If s.AlternativeText = IRS_SABIT_IMZA And T_Sekil(ws, "goIrsaliye") Is Nothing Then Exit Sub
+    End If
+    ' Koruma makroya acik degilse (UserInterfaceOnly yoksa) gecici acilir, ayni bicimde geri konur.
+    cizim = ws.ProtectDrawingObjects: icerik = ws.ProtectContents
+    If (cizim Or icerik) And Not ws.ProtectionMode Then ws.Unprotect Password:="": acildi = True
+    T_IrsaliyeSabit ws
+    T_AltSiraHizala ws
+Son:
+    On Error Resume Next
+    If acildi Then ws.Protect Password:="", DrawingObjects:=cizim, Contents:=icerik, UserInterfaceOnly:=True
+End Sub
+
 Private Function T_Sekil(ByVal ws As Worksheet, ByVal ad As String) As Shape
     On Error Resume Next
     Set T_Sekil = ws.Shapes(ad)
@@ -830,7 +890,7 @@ Private Sub T_PanelHizala(ByVal ws As Worksheet)
     Dim s As Shape, r As Range, ad As Variant, i As Long, x As Double, bw As Double
     Dim buton As Variant, alan As Variant
     buton = Array("btnBaglantiKontrol", "btnTumStok", "btnMalzemeAraPanel", "btnCDP", "btnEPP", "btnIlce", "btnYuk", "AKSORA15_IL_DEGISTIR")
-    alan = Array("B15:E18", "G15:O18", "Q15:T18", "B20:E21", "G20:J21", "L20:O21", "Q20:T21", "W6:AB6")
+    alan = Array("B15:E18", "G15:J18", "Q15:T18", "B20:E21", "G20:J21", "L20:O21", "Q20:T21", "W6:AB6")
     For i = 0 To UBound(buton)
         Set s = T_Sekil(ws, CStr(buton(i)))
         If Not s Is Nothing Then
@@ -883,19 +943,8 @@ Private Sub T_PanelHizala(ByVal ws As Worksheet)
     ' IHTIYAC BUL artik yalniz Sebeke biriminde: Malzeme panelindeki eski dugme kaldirilir.
     Set s = T_Sekil(ws, "goIhtiyac")
     If Not s Is Nothing Then s.Delete
-    ' IRSALIYE dugmesi: bono -> otomatik cikis / e-irsaliye / giris.
-    Set s = T_Sekil(ws, "goIrsaliye")
-    If s Is Nothing Then
-        Set s = T_Sekil(ws, "goStokKarsilastir")
-        If Not s Is Nothing Then
-            Set s = s.Duplicate
-            s.Name = "goIrsaliye"
-        End If
-    End If
-    If Not s Is Nothing Then
-        s.TextFrame2.TextRange.Text = "ÝRSALÝYE"
-        s.OnAction = "'" & Replace(ThisWorkbook.Name, "'", "''") & "'!AKSORA_IRSALIYE_AC"
-    End If
+    ' IRSALIYE artik alt sayfa sirasinda degil, ana islem satirinda sabit buyuk dugme.
+    T_IrsaliyeSabit ws
     ' SAP KONTROL dugmesi (yoldaki stok, rezervasyon, malzeme verisi).
     Set s = T_Sekil(ws, "goSapKontrol")
     If s Is Nothing Then
@@ -909,14 +958,7 @@ Private Sub T_PanelHizala(ByVal ws As Worksheet)
         s.TextFrame2.TextRange.Text = "SAP KONTROL"
         s.OnAction = "'" & Replace(ThisWorkbook.Name, "'", "''") & "'!AKSORA_SAPK_AC"
     End If
-    Set r = ws.Range("B25:T26")
-    bw = (r.Width - 11 * 8) / 12
-    i = 0
-    For Each ad In Array("goStok", "goRapor", "goCDP", "goEPP", "goIlce", "goYuk", "goStokKarsilastir", "goAtilStok", "goSatinalma", "goTransfer", "goSapKontrol", "goIrsaliye")
-        Set s = T_Sekil(ws, CStr(ad))
-        If Not s Is Nothing Then T_Yerlestir s, r.Left + i * (bw + 8), r.top + 1, bw, r.Height - 2
-        i = i + 1
-    Next ad
+    T_AltSiraHizala ws
     For Each ad In Array("AKSORA15_UST_ZEMIN", "AKSORA15_ALT_ZEMIN", "AKSORA15_TARIH_ZEMIN")
         Set s = T_Sekil(ws, CStr(ad))
         If Not s Is Nothing Then

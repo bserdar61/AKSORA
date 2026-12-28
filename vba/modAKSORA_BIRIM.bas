@@ -1739,7 +1739,7 @@ End Sub
 ' Dugmeye gore kapsam: 1 CDP yatirim, 2 EPP yatirim, 3 CDP yuklenici, 4 EPP yuklenici.
 Public Sub AKSORA_YATIRIM_GUNCELLE()
     Dim kapsam As String, ad As String, cagiran As String, bilgi As String, ac As Boolean
-    If AKSORA_V11_MESGUL Or mYCalisiyor Then Exit Sub
+    If AKSORA_MESGUL_UYAR(AKSORA_V11_MESGUL Or mYCalisiyor) Then Exit Sub
     On Error Resume Next
     cagiran = CStr(application.Caller)
     ad = ActiveSheet.Name
@@ -2606,7 +2606,7 @@ End Sub
 Public Sub AKSORA_YATIRIM_BUTUN_ILLER()
     Dim il As Variant, bilgi As String, sonuc As String, adet As Long, bas As Double, sure As Double
     Dim hataMetni As String, metin As String, sc As Boolean, baslangic As Worksheet, adim As Long, kart As Boolean
-    If AKSORA_V11_MESGUL Or mYCalisiyor Or mYToplu Then Exit Sub
+    If AKSORA_MESGUL_UYAR(AKSORA_V11_MESGUL Or mYCalisiyor Or mYToplu) Then Exit Sub
     If Not AKSORA_ADMIN_TOPLU Then
         If MsgBox("Beþ ilin (Artvin, Trabzon, Gümüþhane, Giresun, Rize) yatýrým ve yüklenici stoklarý SAP'den güncellenecek. Devam edilsin mi?", _
             vbYesNo + vbQuestion, "AKSORA | Yatýrým Birimi") <> vbYes Then Exit Sub
@@ -4522,7 +4522,7 @@ End Sub
 ' Dugmeye gore kapsam: C = CDP ilceler, E = EPP ilceler.
 Public Sub AKSORA_ILCE_GUNCELLE()
     Dim cagiran As String, kapsam As String, bilgi As String, ac As Boolean
-    If AKSORA_V11_MESGUL Or mYCalisiyor Then Exit Sub
+    If AKSORA_MESGUL_UYAR(AKSORA_V11_MESGUL Or mYCalisiyor) Then Exit Sub
     On Error Resume Next
     cagiran = CStr(application.Caller)
     On Error GoTo 0
@@ -4651,7 +4651,7 @@ End Function
 Public Sub AKSORA_ILCE_BUTUN_ILLER()
     Dim il As Variant, bilgi As String, sonuc As String, adet As Long, bas As Double, sure As Double
     Dim hataMetni As String, metin As String, sc As Boolean, baslangic As Worksheet, adim As Long, kart As Boolean
-    If AKSORA_V11_MESGUL Or mYCalisiyor Or mYToplu Then Exit Sub
+    If AKSORA_MESGUL_UYAR(AKSORA_V11_MESGUL Or mYCalisiyor Or mYToplu) Then Exit Sub
     If Not AKSORA_ADMIN_TOPLU Then
         If MsgBox("Beþ ilin (Artvin, Trabzon, Gümüþhane, Giresun, Rize) CDP ve EPP ilçe depo stoklarý SAP'den güncellenecek. Devam edilsin mi?", _
             vbYesNo + vbQuestion, "AKSORA | Ýlçe Yönetim Birimi") <> vbYes Then Exit Sub
@@ -9479,7 +9479,7 @@ End Sub
 '---------- tek tus: tum birimler ----------
 Public Sub AKSORA_ADMIN_TUMUNU_GUNCELLE()
     Dim bas As Double, sure As Double, sonuc As String, ws As Worksheet, sh As Worksheet
-    If AKSORA_V11_MESGUL Then Exit Sub
+    If AKSORA_MESGUL_UYAR(AKSORA_V11_MESGUL) Then Exit Sub
     If AKSORA_YAYIN_MODU() Then AKSORA_YAYIN_UYARI: Exit Sub
     If MsgBox("Tüm birimler (Malzeme, Müþteri, Yatýrým, Ýlçe, Þebeke) beþ il için SAP'den sýrayla güncellenecek." & vbCrLf & vbCrLf & _
         "SAP oturumu açýk olmalýdýr; iþlem uzun sürebilir. Ýlerleme bu ekranda kartta izlenir (birim, il ve geçen süre); " & _
@@ -11330,7 +11330,7 @@ Public Sub AKSORA_YATIRIM_PRJ_SAP()
     Dim il As String, v As Variant, bilgi As String, kart As Boolean, g As Worksheet, n As Long, ev As Boolean
     Dim sv As Variant, sBilgi As String, hN As Long, hS As String
     If AKSORA_YAYIN_MODU() Then AKSORA_YAYIN_UYARI: Exit Sub
-    If AKSORA_V11_MESGUL Then Exit Sub
+    If AKSORA_MESGUL_UYAR(AKSORA_V11_MESGUL) Then Exit Sub
     il = UCase$(Trim$(CStr(AKSORA_SAYFA("Y_HAKEDÝÞ").Range("BX22").Value2)))
     If Len(il) = 0 Then il = Y_AKTIF_IL()
     If MsgBox(Y_IL_ADI(il) & " projeleri için SAP MB51 okunacak:" & vbCrLf & vbCrLf & _
