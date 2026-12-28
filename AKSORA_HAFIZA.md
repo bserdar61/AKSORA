@@ -1130,3 +1130,6 @@ AKSORA\KAYITLAR           AKSORA_SAP_TESHIS.txt, AKSORA_BIRIM/TASARIM_ONCESI_* y
 - 28.12: İşlem türü (sayfada C12): İRSALİYELİ / İRSALİYESİZ (ambar aktarımı). İrsaliyesizde e-irsaliye ve irsaliye no adımları atlanır,
   şoför/TC/plaka istenmez, girişte LFSNR/FRBNR boş bırakılır. Tür geçmişte K sütununda (IRSALIYELI / IRSALIYESIZ); yarım kalan bono türüyle sürer.
   Form satırları: 12 tür, 13 bono, 14 hedef, 15 talep eden, 16 şoför, 17 TC, 18 plaka.
+- 28.12 (2): İRSALİYE formu: yazılan her kutu Türkçe büyük harfe çevrilir (Workbook_SheetChange → AKSORA_IRS_DEGISTI).
+  Hedef yazılınca hafızadaki alıcı otomatik gelir; hafıza boşsa MERKEZ KA → N.ÖZTÜRK ile başlar (IRS_HAFIZA_HAZIRLA).
+  Tür İRSALİYESİZ seçilince şoför/TC/plaka satırları (16-18) gizlenir. Düğmeler 12-15. satırlarda (gizlemeden etkilenmez).

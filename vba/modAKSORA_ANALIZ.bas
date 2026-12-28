@@ -7744,6 +7744,9 @@ Private Sub IR_GOSTER(ByVal sec As Boolean)
     application.EnableEvents = False: application.ScreenUpdating = False
     application.Calculation = xlCalculationManual
     Set ws = AN_SAYFA_KUR(IR_SAYFA, IR_ETIKET, SK_SAYFA)
+    On Error Resume Next
+    IRS_HAFIZA_HAZIRLA
+    On Error GoTo Hata
     giris = IR_GIRIS_OKU(ws)
     IR_CIZ ws, giris
     If sec Then
@@ -7894,11 +7897,15 @@ Private Sub IR_CIZ(ByVal ws As Worksheet, ByVal giris As Variant)
         End If
     End If
     y = ws.Rows(12).top
-    Y_DUGME ws, "IR_BASLAT", "BAÞLAT", ws.Columns(10).Left, y, ws.Columns(10).Width + ws.Columns(11).Width, ws.Rows(12).Height * 3 - 4, RGB(0, 125, 110), "AKSORA_IRS_BASLAT"
+    Y_DUGME ws, "IR_BASLAT", "BAÞLAT", ws.Columns(10).Left, y, ws.Columns(10).Width + ws.Columns(11).Width, ws.Rows(12).Height * 2 - 4, RGB(0, 125, 110), "AKSORA_IRS_BASLAT"
     Set s = Y_SEKIL(ws, "IR_BASLAT")
     If Not s Is Nothing Then s.TextFrame2.TextRange.Font.Size = 16
-    Y_DUGME ws, "IR_TEMIZLE", "TEMÝZLE", ws.Columns(10).Left, ws.Rows(15).top + 2, ws.Columns(10).Width + ws.Columns(11).Width, ws.Rows(15).Height * 2 - 4, RGB(148, 163, 184), "AKSORA_IRS_TEMIZLE"
-    Y_DUGME ws, "IR_YENILE", "YENÝLE", ws.Columns(10).Left, ws.Rows(17).top + 2, ws.Columns(10).Width + ws.Columns(11).Width, ws.Rows(17).Height * 2 - 4, RGB(12, 45, 79), "AKSORA_IRS_YENILE"
+    Y_DUGME ws, "IR_TEMIZLE", "TEMÝZLE", ws.Columns(10).Left, ws.Rows(14).top + 2, ws.Columns(10).Width + ws.Columns(11).Width, ws.Rows(14).Height - 4, RGB(148, 163, 184), "AKSORA_IRS_TEMIZLE"
+    Y_DUGME ws, "IR_YENILE", "YENÝLE", ws.Columns(10).Left, ws.Rows(15).top + 2, ws.Columns(10).Width + ws.Columns(11).Width, ws.Rows(15).Height - 4, RGB(12, 45, 79), "AKSORA_IRS_YENILE"
+    For Each etiket In Array("IR_BASLAT", "IR_TEMIZLE", "IR_YENILE")
+        Set s = Y_SEKIL(ws, CStr(etiket))
+        If Not s Is Nothing Then s.Placement = xlMove
+    Next etiket
     ' 2) Gecmis
     r = 20
     ws.Rows(19).RowHeight = 12
@@ -7988,9 +7995,48 @@ Private Sub IR_CIZ(ByVal ws As Worksheet, ByVal giris As Variant)
         ws.Range(ws.Cells(a1, 4), ws.Cells(sonR, 4)).ShrinkToFit = True
     End If
     Y_FILIGRAN ws
+    ws.Range(ws.Rows(16), ws.Rows(18)).Hidden = IR_IRSALIYESIZ(CStr(ws.Range("C12").Value2))
     ws.Protect Password:="", DrawingObjects:=True, Contents:=True, UserInterfaceOnly:=True, AllowFiltering:=True
     ws.EnableSelection = xlNoRestrictions
     application.DisplayAlerts = da
+End Sub
+
+Private Function IR_IRSALIYESIZ(ByVal tur As String) As Boolean
+    IR_IRSALIYESIZ = (InStr(1, tur, "AKTARIM", vbTextCompare) > 0 Or InStr(tur, "SÝZ") > 0 Or InStr(1, tur, "SIZ", vbTextCompare) > 0)
+End Function
+
+' Form hucresi degisince (BuCalismaKitabi.Workbook_SheetChange): buyuk harf, hedeften alici, ture gore satir gizleme.
+Public Sub AKSORA_IRS_DEGISTI(ByVal hedef As Range)
+    Dim ws As Worksheet, r As Long, v As String, yeni As String, ev As Boolean, alici As String, gizle As Boolean
+    Set ws = hedef.Worksheet
+    If Intersect(hedef, ws.Range("C12:E18")) Is Nothing Then Exit Sub
+    ev = application.EnableEvents
+    application.EnableEvents = False
+    On Error Resume Next
+    For r = 12 To 18
+        If Not Intersect(hedef, ws.Range(ws.Cells(r, 3), ws.Cells(r, 5))) Is Nothing Then
+            v = CStr(ws.Cells(r, 3).Value2)
+            If r = 12 Then
+                gizle = IR_IRSALIYESIZ(v)
+                If ws.Rows(16).Hidden <> gizle Then
+                    ws.Unprotect ""
+                    ws.Range(ws.Rows(16), ws.Rows(18)).Hidden = gizle
+                    ws.Protect Password:="", DrawingObjects:=True, Contents:=True, UserInterfaceOnly:=True, AllowFiltering:=True
+                    ws.EnableSelection = xlNoRestrictions
+                End If
+            Else
+                yeni = IRS_BUYUK_HARF(v)
+                If r = 13 Or r = 17 Then yeni = Replace(yeni, " ", "")
+                If yeni <> v Then ws.Cells(r, 3).Value2 = yeni
+                If r = 14 And Len(yeni) > 0 Then
+                    alici = IRS_HEDEF_ALICI(yeni)
+                    If Len(alici) > 0 Then ws.Cells(15, 3).Value2 = alici
+                End If
+            End If
+        End If
+    Next r
+    On Error GoTo 0
+    application.EnableEvents = ev
 End Sub
 
 Public Sub AKSORA_IRS_BASLAT()
@@ -8005,7 +8051,7 @@ Public Sub AKSORA_IRS_BASLAT()
         ws.Range("C13").Select
         Exit Sub
     End If
-    irsz = (InStr(1, g(0), "AKTARIM", vbTextCompare) > 0 Or InStr(g(0), "SÝZ") > 0 Or InStr(1, g(0), "SIZ", vbTextCompare) > 0)
+    irsz = IR_IRSALIYESIZ(g(0))
     ' TC ekranda kalmaz: okununca kutudan silinir.
     ev = application.EnableEvents: application.EnableEvents = False
     ws.Range("C17").Value2 = vbNullString
@@ -8034,6 +8080,7 @@ Public Sub AKSORA_IRS_TEMIZLE()
     Next i
     ws.Range("C12").Value2 = "ÝRSALÝYELÝ"
     application.EnableEvents = ev
+    AKSORA_IRS_DEGISTI ws.Range("C12")
     ws.Range("C13").Select
 End Sub
 

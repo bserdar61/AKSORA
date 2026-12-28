@@ -218,6 +218,7 @@ End Sub
 Private Sub Workbook_SheetChange(ByVal sh As Object, ByVal Target As Range)
     If AKSORA_V13_ACILIS Then Exit Sub
     If sh.Name = "ADMIN PANEL" Then AKSORA_ADMIN_DEGISIM Target: Exit Sub
+    If sh.Name = "IRSALIYE" Then AKSORA_IRS_DEGISTI Target: Exit Sub
     If Left$(sh.Name, 2) <> "Y_" And Left$(sh.Name, 2) <> "I_" Then Exit Sub
     On Error Resume Next
     If Left$(sh.Name, 2) = "I_" Then AKSORA_ILCE_DEGISIM sh, Target Else AKSORA_YATIRIM_DEGISIM sh, Target

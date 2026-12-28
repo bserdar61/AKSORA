@@ -1531,3 +1531,28 @@ Private Function IRS_IRSALIYE_NO(ByVal ses As Object, ByVal cikis As String) As 
     End If
     IRS_IRSALIYE_NO = t
 End Function
+
+' Sayfa icin: hafiza sayfasi yoksa kurulur; bossa bilinen hedef (MERKEZ KA - N.OZTURK) eklenir.
+Public Sub IRS_HAFIZA_HAZIRLA()
+    Dim ws As Worksheet
+    Set ws = IRS_SAYFA(IRS_HAFIZA, Array("Hedef", "Alýcý", "Depo", "Son þoför", "Son TC", "Son plaka"))
+    If ws.Cells(ws.Rows.Count, 1).End(xlUp).Row < 2 Then
+        IRS_YAZ ws, 2, 1, "MERKEZ KA": IRS_YAZ ws, 2, 2, "N.ÖZTÜRK"
+    End If
+End Sub
+
+' Sayfa icin: hedefin hafizadaki alicisi ("" = yok).
+Public Function IRS_HEDEF_ALICI(ByVal hedef As String) As String
+    Dim ws As Worksheet, r As Long
+    On Error Resume Next
+    Set ws = ThisWorkbook.Worksheets(IRS_HAFIZA)
+    On Error GoTo 0
+    If ws Is Nothing Then Exit Function
+    r = IRS_HEDEF_BUL(ws, IRS_BUYUK(hedef))
+    If r > 0 Then IRS_HEDEF_ALICI = CStr(ws.Cells(r, 2).Value2)
+End Function
+
+' Sayfa icin: Turkce buyuk harf (i > I-noktali, i-noktasiz > I).
+Public Function IRS_BUYUK_HARF(ByVal s As String) As String
+    IRS_BUYUK_HARF = IRS_BUYUK(s)
+End Function
