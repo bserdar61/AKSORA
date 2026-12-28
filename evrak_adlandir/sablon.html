@@ -674,7 +674,7 @@ function coz(sayfalar) {
     const tutIrs = new Map([...seriUygula(topla(irs, "irsaliye"), "AAA")].filter(([d]) => d.slice(3, 7) === yil && !eskiIrs.has(d)));
     if (firma) {      // malzeme tamire bizim irsaliyemizle gitmişse o da yazılır
       const giden = new Map([...tutIrs].filter(([d]) => topla(irs, "irsaliye").has(d) && d.startsWith("AAA")));
-      if (guvenli(giden)) alan["Giden irsaliye"] = { deger: birinci(giden), sorun: "" };
+      if (giden.size) alan["Giden irsaliye"] = karar(giden);
     } else if (tutIrs.size) alan["İrsaliye No"] = karar(tutIrs);
     else if (!eski && irs.some(s => !s.irsaliye.size)) alan["İrsaliye No"] = { deger: "", yok: true, sorun: "İrsaliye sayfası var ama numarası okunamadı. Tutanağa ait değilse boş bırak" };
     // Aynı belge iki kez taranmışsa da her sayfa ayrı yazılır.
@@ -1068,7 +1068,7 @@ function motorAl() {
 const TAM = [0, 0, 1, 1];
 // Numaraların bulunduğu bölgeler: [sol, üst, sağ, alt], sayfaya oranla.
 /* Sorunlu alan hangi sayfalarda yazar: yalnız onlar yeniden okunur */
-const ILGILI = { "İrsaliye No": ["irsaliye", "belge"], "Talep No": ["form", "belge"], "İsim": ["form", "belge"], "Proje adı": ["form", "tutanak", "belge"], "Tutanak no": ["tutanak", "belge"] };
+const ILGILI = { "İrsaliye No": ["irsaliye", "belge"], "Giden irsaliye": ["irsaliye"], "Talep No": ["form", "belge"], "İsim": ["form", "belge"], "Proje adı": ["form", "tutanak", "belge"], "Tutanak no": ["tutanak", "belge"] };
 const BOLGE = {
   belge: [[0, .05, 1, .34]], form: [[0, .08, 1, .36]],
   irsaliye: [[.65, .17, 1, .52], [0, .62, 1, .84]], tutanak: [[0, .05, 1, .24]],
@@ -1246,7 +1246,7 @@ async function pdfOku(dosya, bildir) {
       const fisler = new Set(sayfalar.flatMap(p => turBul(p.metin) === "belge" ? [...sayfaCoz(p.metin).irsaliye.keys()] : []));
       // Form yoksa çıkışı gelenden ayıran, irsaliyedeki "SAP belge no" notudur; o zaman kısa yol kullanılmaz
       const formsuz = !sayfalar.some(p => turBul(p.metin) === "form") && sayfalar.some(p => turBul(p.metin) === "belge" && /(?<!\d)49[01]\d{7}(?!\d)/.test(p.metin.join(" ")));
-      if (formsuz || sorunlu(sonuc) || !irsler.some(p => [...sayfaCoz(p.metin).irsaliye.keys()].some(d => fisler.has(d)))) {
+      if (formsuz || sonuc.tur === "tutanak" || sorunlu(sonuc) || !irsler.some(p => [...sayfaCoz(p.metin).irsaliye.keys()].some(d => fisler.has(d)))) {
         await Promise.all(irsler.map(async p => {
           if (p.firmaIrs) return p.metin.push(...await Promise.all([oku(p, 300, p.don, TAM), oku(p, 400, p.don, UST_YARI)]));
           const [sap, no] = await Promise.all([oku(p, 300, p.don, BOLGE.irsaliye[1]), oku(p, 400, p.don, BOLGE.irsaliye[0])]);
