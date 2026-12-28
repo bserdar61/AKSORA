@@ -149,6 +149,7 @@ body.ustunde #alan{border-style:solid;outline:4px solid var(--ana)}
 #liste{list-style:none;margin:20px 0 0;padding:0;display:grid;gap:12px}
 #liste>li{background:var(--kart);border:1px solid var(--cizgi);border-radius:8px;padding:14px 16px;min-width:0}
 .eski{color:var(--soluk);font-size:14px;overflow-wrap:anywhere}
+.ay{float:right;margin:0 0 4px 12px;padding:3px 12px;border-radius:99px;background:color-mix(in srgb,var(--ana) 14%,transparent);color:var(--ana);font-weight:700;font-size:14px;white-space:nowrap}
 .durum{font-weight:600;overflow-wrap:anywhere}
 .tamam .durum{color:var(--iyi)}
 .kontrol .durum,.hata .durum{color:var(--dikkat)}
@@ -221,6 +222,7 @@ const Tema = (() => {
 <div id="ayar"><span>Kayıt yeri: <b id="yer">İndirilenler</b></span>
 <button type="button" id="izin-ver" class="ana" hidden>Klasöre izin ver</button>
 <button type="button" id="klasor-sec">Klasör seç</button><button type="button" id="klasor-birak" hidden>İndirilenler'e dön</button>
+<button type="button" id="excel" hidden>Excel listesi</button>
 <button type="button" id="hafiza-ac" aria-expanded="false">Hafıza</button>
 <button type="button" id="hareket"></button></div>
 <div id="hafiza" hidden></div>
@@ -790,7 +792,7 @@ function coz(sayfalar) {
     const f = tamamlaAlan(karar(firmaOy), unvan, "Firma adı irsaliyeden alındı."), sirket = topla(hepsi, "sirket"), yer = birinci(topla(belge, "uretimYeri")).slice(0, 2);
     // Yanlış kesilip iptal edilen 101 (102) ve eksik SAS düzeltmesi de (301) sayfa sırasıyla yazılır
     const sirasi = x => belge.findIndex(s => birinci(s.belgeNo) === x.deger);
-    const girisler = [...kume["101"], ...kume["102"], ...[...kume["351"], ...kume.diger].map(x => ({ ...x, sorun: /^Hareket/.test(x.sorun) ? "" : x.sorun }))].sort((a, b) => sirasi(a) - sirasi(b));
+    const girisler = [...kume["101"], ...kume["102"], ...[...kume["351"], ...kume.diger].map(x => ({ ...x, sorun: !bizim && /^Hareket/.test(x.sorun) ? "" : x.sorun }))].sort((a, b) => sirasi(a) - sirasi(b));
     const yerden = { 70: "AKSA", 71: "EDAŞ" }[yer];      // SAP üretim yeri de şirketi gösterir
     const g = karar(sirket.size === 1 && birinci(sirket) !== yerden ? sirket : new Map([[yerden || "", 2]]));
     if (!g.deger) g.sorun = "Aksa mı Çoruh mu okunamadı";
@@ -872,6 +874,23 @@ function coz(sayfalar) {
 }
 const adYap = d => buyuk(d.filter(Boolean).join("-")) + ".pdf";
 
+/* Evrakın ayı; ada girmez, ekranda ve listede görünür. Metin zaten okunduğu için süreye eklenmez.
+   Sırayla talep formunun, irsaliyenin tarihi; tutanakta tarih elle yazıldığından SAP kayıt tarihi. Arkaya takılan eski evrakların tarihi sayılmaz. */
+const TARIH_YERI = {
+  form: /TAR[I1L]H ?:? ?(\d\d)[.,\/-](\d\d)[.,\/-](20\d\d)/,
+  irsaliye: /IRSALIYE TAR[I1L]H[I1L]? ?:?\|? ?(\d\d)[-.,\/](\d\d)[-.,\/](20\d\d)/,
+  belge: /KAYIT TAR.{0,12}?(\d\d)[.,](\d\d)[.,](20\d\d)/,
+};
+function ayBul(sayfalar, tur) {
+  const oy = { form: new Map(), irsaliye: new Map(), belge: new Map() };
+  for (const m of sayfalar) {
+    const t = turBul(m);
+    if (oy[t]) for (const x of m) { const e = kat(x).match(TARIH_YERI[t]), ay = e && +e[2]; if (ay && ay < 13) oyVer(oy[t], e[3] * 12 + ay - 1); }
+  }
+  const kayit = birinci(oy.belge), uygun = m => new Map([...m].filter(([a, n]) => !kayit || a === kayit || (n > 1 && a < kayit && a > kayit - 3)));
+  const ay = (tur === "tutanak" ? "" : birinci(uygun(oy.form)) || birinci(uygun(oy.irsaliye))) || kayit;
+  return ay ? { ad: AYLAR[ay % 12], yil: Math.floor(ay / 12), kayit: kayit && kayit !== ay ? AYLAR[kayit % 12] : "" } : null;
+}
 /* Hafıza: elle yapılan düzeltmelerden öğrenir. Kural türleri (anahtarın başı):
    - isim|, aktarim|, firma|, sirket|, proje|: evraktaki yazı -> doğru ad. Bire bir aynı yazıda kendiliğinden uygulanır,
      tek harf farklı yazıda yalnızca öneri olur ve sorulur.
@@ -1213,7 +1232,7 @@ async function pdfOku(dosya, bildir) {
       // Okunaksız: ya kantar fişi, fotoğraf, el yazısı gibi bir ek ya da ters, yan veya soluk taranmış bir belgemizdir. Belgemizse üst kısmından tanınır.
       const YON = [180, 90, 270], [soluk, ...yonler] = await Promise.all([oku(p, 300, 0, UST, false, 1.6), ...YON.map(d => oku(p, 200, d, UST))]);
       const yon = yonler.findIndex(m => turBul([m]));
-      if (yon >= 0) { p.don = YON[yon]; p.metin = [yonler[yon], await oku(p, 300)]; return; }
+      if (yon >= 0) { p.don = YON[yon]; p.metin = [yonler[yon], ...await Promise.all([oku(p, 200), oku(p, 300)])]; p.tablo = turBul(p.metin) === "irsaliye"; return; }
       // Numaralarımıza benzer bir şey görünüyorsa bizim olabilir, tamamı okunur
       if (turBul([soluk]) || turBul([p.metin[0], soluk]) || /(?<!\d)(49[013]\d{7}|50000\d{5})(?!\d)|AAA ?20\d\d/.test(p.metin[0] + soluk)) p.metin.push(soluk, ...await Promise.all([oku(p, 200, 0, TAM), oku(p, 300, 0, TAM)]));
     }));
@@ -1223,10 +1242,12 @@ async function pdfOku(dosya, bildir) {
     const irsler = sayfalar.filter(p => p.tablo);
     if (irsler.length) {
       const fisler = new Set(sayfalar.flatMap(p => turBul(p.metin) === "belge" ? [...sayfaCoz(p.metin).irsaliye.keys()] : []));
-      if (sorunlu(sonuc) || !irsler.some(p => [...sayfaCoz(p.metin).irsaliye.keys()].some(d => fisler.has(d)))) {
+      // Form yoksa çıkışı gelenden ayıran, irsaliyedeki "SAP belge no" notudur; o zaman kısa yol kullanılmaz
+      const formsuz = !sayfalar.some(p => turBul(p.metin) === "form") && sayfalar.some(p => turBul(p.metin) === "belge" && /(?<!\d)49[01]\d{7}(?!\d)/.test(p.metin.join(" ")));
+      if (formsuz || sorunlu(sonuc) || !irsler.some(p => [...sayfaCoz(p.metin).irsaliye.keys()].some(d => fisler.has(d)))) {
         await Promise.all(irsler.map(async p => {
-          if (p.firmaIrs) return p.metin.push(...await Promise.all([oku(p, 300, 0, TAM), oku(p, 400, 0, UST_YARI)]));
-          const [sap, no] = await Promise.all([oku(p, 300, 0, BOLGE.irsaliye[1]), oku(p, 400, 0, BOLGE.irsaliye[0])]);
+          if (p.firmaIrs) return p.metin.push(...await Promise.all([oku(p, 300, p.don, TAM), oku(p, 400, p.don, UST_YARI)]));
+          const [sap, no] = await Promise.all([oku(p, 300, p.don, BOLGE.irsaliye[1]), oku(p, 400, p.don, BOLGE.irsaliye[0])]);
           p.metin[1] += "\n" + sap;
           p.metin.push(no);
         }));
@@ -1255,6 +1276,7 @@ async function pdfOku(dosya, bildir) {
       await Promise.all((zayif.length ? zayif : sayfalar.filter(p => { const c = sayfaCoz(p.metin); return !c.bos && !c.ek && bak(p); })).map(async p => p.metin.push(...await Promise.all(tur(p)))));
       sonuc = sonucAl();
     }
+    sonuc.ay = ayBul(sayfalar.map(p => p.metin), sonuc.tur);
     return { sonuc, donler: sayfalar.map(p => p.don) };
   } finally { await pdf.destroy(); }      // beklenmezse hemen ardından açılan PDF "worker is being destroyed" hatası verir
 }
@@ -1284,11 +1306,52 @@ function indir(dosya, ad) {
 }
 const bekleyenler = new Map();      // kart -> klasör izni gelince kaydet
 const resimSil = kart => kart.querySelectorAll("img").forEach(r => URL.revokeObjectURL(r.src));
+/* Kaydedilen adı iki şeyle karşılaştırır: dosyanın eski adı ve daha önce okunan evraklar. Uyarıları döndürür. */
+const Denetim = (() => {
+  const AD = "isaya-tara-gorulen", EN_COK = 5000;
+  const nolar = m => [...new Set(buyuk(m).match(/(?<![\dA-ZÇĞİÖŞÜ])(?:(?:4[59]|50)\d{6,10}|[A-Z\d]{3}20\d{8,12})(?!\d)/g) || [])];
+  const uzak = (a, b) => {      // iki numara arasındaki yazım farkı
+    let on = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) { const y = [i]; for (let j = 1; j <= b.length; j++) y[j] = Math.min(on[j] + 1, y[j - 1] + 1, on[j - 1] + (a[i - 1] !== b[j - 1])); on = y; }
+    return on[b.length];
+  };
+  let gorulen = {};
+  try { gorulen = JSON.parse(localStorage.getItem(AD)) || {}; } catch {}
+  return {
+    nolar,
+    bak(eski, yeni) {
+      const e = nolar(eski), y = nolar(yeni), uyari = [], ortak = e.filter(x => y.includes(x));
+      if (e.length > 1 && !ortak.length) uyari.push("Eski adındaki numaraların hiçbiri bu evrakta yok, dosyalar karışmış olabilir.");
+      else if (ortak.length) {
+        const fazla = e.filter(x => !y.includes(x)), kalan = y.filter(x => !e.includes(x));
+        for (const f of fazla) {
+          const i = kalan.map((k, i) => [uzak(f, k), i]).sort((a, b) => a[0] - b[0])[0];
+          if (i && i[0] < 5) uyari.push(`Eski adında ${f} yazıyor, kâğıtta ${kalan.splice(i[1], 1)[0]}.`);
+          else uyari.push(`Eski adındaki ${f} bu evrakta yok.`);
+        }
+        if (kalan.length) uyari.push(`Eski adında eksik: ${kalan.join(", ")}.`);
+      }
+      const k = y.join("-"), once = y.length > 1 && gorulen[k];
+      if (once && once !== eski) uyari.push(`Bu evrak daha önce de okundu: ${once}`);
+      if (y.length > 1) {
+        delete gorulen[k]; gorulen[k] = once || eski;
+        const l = Object.keys(gorulen);
+        for (const x of l.slice(0, Math.max(0, l.length - EN_COK))) delete gorulen[x];
+        try { localStorage.setItem(AD, JSON.stringify(gorulen)); } catch {}
+      }
+      return uyari;
+    },
+  };
+})();
+const ayRozeti = ay => ay ? [el("div", { className: "ay", textContent: `${ay.ad} belgesi`, title: `${ay.ad} ${ay.yil}` + (ay.kayit ? `, SAP'a ${ay.kayit} ayında girilmiş` : "") })] : [];
 async function tamamla(kart, dosya, degerler, okuma) {
-  const ad = adYap(degerler), { notlar } = okuma.sonuc;
+  const ad = adYap(degerler), notlar = [...Denetim.bak(dosya.name, ad), ...okuma.sonuc.notlar];
+  const { ay } = okuma.sonuc;
+  kart.satir = { eski: dosya.name, yeni: ad, ay: ay ? `${ay.ad} ${ay.yil}` : "", notlar };
   const kayit = await Kayit.kaydet(dosya, ad), dugme = (m, onclick) => el("button", { type: "button", textContent: m, onclick });
   resimSil(kart);
   const ust = [el("div", { className: "eski", textContent: dosya.name })];
+  ust.unshift(...ayRozeti(ay));
   const alt = [...new Set([kayit?.uyari, ...notlar])].filter(Boolean).map(n => el("p", { className: "not", textContent: n }));
   const duzelt = dugme("Düzelt", async o => {
     o.target.disabled = true;
@@ -1298,6 +1361,7 @@ async function tamamla(kart, dosya, degerler, okuma) {
   if (kayit) {
     bekleyenler.delete(kart);
     kart.className = "tamam";
+    kart.satir.yeni = kayit.ad;
     kart.replaceChildren(...ust, el("div", { className: "durum", textContent: `Kaydedildi: ${kayit.yer}` }),
       el("div", { className: "yeni", textContent: kayit.ad }), ...alt,
       el("div", { className: "dugmeler" }, dugme("Tekrar kaydet", () => tamamla(kart, dosya, degerler, okuma)), duzelt));
@@ -1336,7 +1400,7 @@ async function duzelttir(kart, dosya, okuma, geri) {
     if (kart.className === "tamam") Isa.isabet("Eline sağlık, öğrendim.");
     else Isa.durumSoyle();
   };
-  kart.replaceChildren(
+  kart.replaceChildren(...ayRozeti(sonuc.ay),
     el("div", { className: "eski", textContent: dosya.name }),
     el("div", { className: "durum", textContent: geri ? "Adı düzelt. İsim değişikliğini hafızama alırım."
       : "Emin olamadım. İşaretli alanları sayfaya bakıp düzelt, evrakta olmayanı boş bırak." }),
@@ -1351,7 +1415,14 @@ function kartSil(kart) {
   kart.remove();
   dugmeGuncelle();
 }
-function dugmeGuncelle() { Adet.goster(); temizleDugme.hidden = !liste.querySelector(".tamam,.hata"); }
+const excelDugme = document.getElementById("excel");
+function dugmeGuncelle() { Adet.goster(); temizleDugme.hidden = !liste.querySelector(".tamam,.hata"); excelDugme.hidden = !liste.querySelector(".tamam"); }
+// Ekrandaki bitmiş evrakların listesi; Türkçe Excel noktalı virgülle ayrılmış dosyayı doğrudan sütunlara açar
+excelDugme.onclick = () => {
+  const hucre = m => `"${String(m).replace(/^(?=[=+@])/, "'").replace(/"/g, '""')}"`;
+  const satirlar = [["Ay", "Eski ad", "Yeni ad", "Notlar"], ...[...liste.querySelectorAll(".tamam")].map(k => [k.satir.ay, k.satir.eski, k.satir.yeni, k.satir.notlar.join(" ")])];
+  indir(new Blob(["\ufeff" + satirlar.map(s => s.map(hucre).join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" }), `İSAYA TARA LİSTESİ ${new Date().toLocaleDateString("sv")}.csv`);
+};
 // Yalnızca bitenleri siler; okunan ve düzeltme bekleyen evraklar kalır.
 temizleDugme.onclick = () => liste.querySelectorAll(".tamam,.hata").forEach(kartSil);
 
