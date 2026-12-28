@@ -162,7 +162,11 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--ana);outline-of
 .duzelt label{font-size:14px;display:grid;gap:3px}
 .duzelt input{font:inherit;width:100%;padding:7px 9px;border:1px solid var(--cizgi);border-radius:6px;background:var(--zemin);color:var(--yazi)}
 .supheli input{border:2px solid var(--dikkat);background:var(--dikkat-zemin)}
-.supheli small{color:var(--dikkat)}
+.supheli small,.tercih small{color:var(--dikkat)}
+.tercih{display:grid;gap:6px;font-size:14px}
+.secim{display:grid;gap:8px;margin:10px 0}
+.secim button{display:grid;gap:3px;text-align:left;height:auto;padding:10px 14px;white-space:normal;overflow-wrap:anywhere}
+.secim span{color:var(--yazi);font-size:14px}
 .sayfalar{max-height:560px;overflow:auto;border:1px solid var(--cizgi);border-radius:6px}
 .sayfalar img{display:block;width:100%;border-bottom:1px solid var(--cizgi)}
 @media(max-width:720px){.duzelt{grid-template-columns:1fr}}
@@ -797,7 +801,14 @@ function coz(sayfalar) {
     const g = karar(sirket.size === 1 && birinci(sirket) !== yerden ? sirket : new Map([[yerden || "", 2]]));
     if (!g.deger) g.sorun = "Aksa mı Çoruh mu okunamadı";
     if (!irs.length) notlar.length = 0;
-    return { tur: "gelen", notlar, anahtarlar: { "Firma": f.deger && "firma|" + anahtar(birinci(aciklama) || f.deger), "Şirket": g.deger && `sirket|${g.deger}|${birinci(topla(belge, "uretimYeri"))}` }, alanlar: {
+    // Eksik SAS tamamlama (301) her evrakta ada girmez, kararı kullanıcı verir. Düz 101'de sorulmaz.
+    const asil101 = girisler.filter(x => kume["101"].includes(x) || kume["102"].includes(x)), sas = girisler.filter(x => !asil101.includes(x));
+    const secim = sas.length ? { alan: "101 belge no", soru: sas.map(x => {
+      const ac = birinci(belge.find(s => birinci(s.belgeNo) === x.deger)?.aciklama || new Map());
+      return `${/EKS.K SAS/.test(ac) || !ac ? "Eksik SAS tamamlama" : ac} belgesi var: ${x.deger}.`;
+    }).join(" ") + " İsme yazılsın mı?",
+      secenekler: [["Yazılsın", cok(girisler).deger], ["Yazılmasın", cok(asil101).deger]] } : null;
+    return { tur: "gelen", notlar, secim, anahtarlar: { "Firma": f.deger && "firma|" + anahtar(birinci(aciklama) || f.deger), "Şirket": g.deger && `sirket|${g.deger}|${birinci(topla(belge, "uretimYeri"))}` }, alanlar: {
       "Firma": { ...f, deger: firmaKisalt(f.deger) }, "İrsaliye No": irsaliye, "101 belge no": cok(girisler),
       ...(kume.q.length ? { "411/415 belge no": cok(kume.q) } : {}),
       "Şirket": { deger: g.deger && g.deger + " ARTVİN", sorun: g.sorun },
@@ -1377,6 +1388,24 @@ async function tamamla(kart, dosya, degerler, okuma) {
   }
   dugmeGuncelle();
 }
+/* Okumada sorun yok, yalnız bir tercih gerekiyor: iki hazır addan birine tıklamak yeter */
+function secSor(kart, dosya, okuma) {
+  const { sonuc } = okuma, { alan, soru, secenekler } = sonuc.secim;
+  kart.className = "kontrol";
+  kart.replaceChildren(...ayRozeti(sonuc.ay),
+    el("div", { className: "eski", textContent: dosya.name }), el("div", { className: "durum", textContent: soru }),
+    el("div", { className: "secim" }, ...secenekler.map(([ad, deger]) => {
+      const degerler = Object.entries(sonuc.alanlar).map(([a, x]) => a === alan ? deger : x.deger);
+      return el("button", { type: "button", onclick: async () => {
+        kart.querySelectorAll("button").forEach(d => d.disabled = true);
+        await tamamla(kart, dosya, degerler, okuma);
+        Isa.durumSoyle();
+      } }, el("b", { textContent: ad }), el("span", { textContent: adYap(degerler) }));
+    })),
+    el("div", { className: "dugmeler" }, el("button", { type: "button", textContent: "Sayfalara bak", onclick: () => duzelttir(kart, dosya, okuma, () => secSor(kart, dosya, okuma)) }),
+      el("button", { type: "button", textContent: "Vazgeç", onclick: () => { kartSil(kart); Isa.durumSoyle(); } })));
+  dugmeGuncelle();
+}
 async function duzelttir(kart, dosya, okuma, geri) {
   const { sonuc } = okuma, resimler = await resimle(dosya, okuma.donler);
   bekleyenler.delete(kart);
@@ -1387,6 +1416,8 @@ async function duzelttir(kart, dosya, okuma, geri) {
     const g = el("input", { value: buyuk(deger), autocomplete: "off", spellcheck: false });
     girdiler.push(g);
     form.append(el("label", { className: sorun ? "supheli" : "" }, a, g, ...(sorun ? [el("small", { textContent: sorun })] : [])));
+    if (sonuc.secim?.alan === a) form.append(el("div", { className: "tercih" }, el("small", { textContent: sonuc.secim.soru }),
+      el("div", { className: "dugmeler" }, ...sonuc.secim.secenekler.map(([ad, d]) => el("button", { type: "button", textContent: ad, onclick: () => { g.value = d; } })))));
   }
   const kaydet = el("button", { className: "ana", textContent: "Bu adla kaydet" });
   form.append(el("div", { className: "dugmeler" }, kaydet,
@@ -1748,6 +1779,7 @@ function ekle(dosyalar) {
         const s = await pdfOku(dosya, oran => { durum.textContent = `Okunuyor… %${Math.round(oran * 100)}`; Sayac.ilerle(kart, oran); });
         const alanlar = Object.values(s.sonuc.alanlar);
         if (alanlar.some(x => x.sorun)) await duzelttir(kart, dosya, s);
+        else if (s.sonuc.secim) secSor(kart, dosya, s);
         else await tamamla(kart, dosya, alanlar.map(x => x.deger), s);
       } catch (h) {
         console.error(h);
