@@ -270,7 +270,7 @@ const AMBARLAR = { YATIRIM: "YATIRIM", ISLETME: "İŞLETME", "PLANLI BAKIM": "PL
 const kat = m => m.toLocaleUpperCase("tr").replace(/[İŞĞÜÖÇÂÎ]/g, h => "ISGUOCAI"["İŞĞÜÖÇÂÎ".indexOf(h)]);
 const TURLER = {
   belge: /MALZEME GIR|CIKIS BELGESI|ELGE NO ?\/|KAYIT TARIHI|ESL\.? ?ALAN|MALZEME TANIMI|FIS ?\/ ?IRS/g,
-  irsaliye: /OZELLESTIRME|SENARYO|TEMELIRSALIYE|IRSALIYE (TIPI|TARIHI|ZAMANI)|SEVK (TARIHI|ZAMANI)|ETTN|SAP BELGE|URUN TANIMI|E-IRSALIYE|TR1\.2/g,
+  irsaliye: /OZELLESTIRME|SENARYO|TEMELIRSALIYE|IRSALIYE (TIPI|TARIHI|ZAMANI)|SEVK (TARIHI|ZAMANI)|ETTN|SAP BELGE|URUN TANIMI|E-IRSALIYE|TR1\.2|SUBENO|\bVKN\b/g,
   form: /STOK NAKIL|SIPARIS FORMU|TALEP (NO|EDEN|EDILEN)|ISTENEN|VERILEN|PROJE (KODU|ADI)/g,
   tutanak: /TESELLUM|TUTANAGI|ISLEM YAPILACAK|GRUP.?PROJE|AIT OLDUGU|MALZEMENIN|YUKARIDA BELIRTILEN/g,
 };
@@ -285,7 +285,7 @@ function temizle(m) {
 }
 const kirp = m => temizle(m).replace(/^[^\p{L}\d]+|[^\p{L}\d)]+$/gu, "");
 /* Proje kodunda karışan 0/O: "26.08.0B.01" -> "26.08.OB.01", "26.O8" -> "26.08" */
-const projeDuzelt = m => m.replace(/^\d{2}(\.[\p{L}\d]+)+/u, k => k.split(".")
+const projeDuzelt = m => m.replace(/^\S{1,2}(?= M[ÜU]D[ÜU]R)/iu, "İL").replace(/(BAKIM )[5$8](?=3(-\d)?$)/iu, "$1S").replace(/^\d{2}(\.[\p{L}\d]+)+/u, k => k.split(".")
   .map(x => /^[\dOo]+$/.test(x) ? x.replace(/O/gi, "0") : x.replace(/0(?=\p{L})|(?<=\p{L})0/gu, "O")).join("."));
 /* "26.GR.02 ENGİNDERE" -> "26.GR.02.ENGİNDERE" */
 const projeNokta = m => m.replace(/^(\d{2}(?:\.[\p{L}\d]+)+) /u, "$1.");
@@ -345,11 +345,12 @@ function karar(m) {
 /* Numaraların değişmeyen başı bilinir: 351/411 belgesi 490, 101 belgesi 5000 ile başlar, irsaliyede yıldan sonra 0000 gelir.
    Okumalar çelişiyorsa ve en az biri kalıba tam uyuyorsa, başında tek hanesi yanlış olanlar düzeltilir, uymayanlar atılır.
    Hepsi aynı okunmuşsa dokunulmaz: yeni bir numara aralığı olabilir. */
-function kalibaOturt(m, belgeMi) {
-  if (m.size < 2) return m;
+/* "yan": aynı numaranın evrakın başka yerindeki okumaları, kalıba uyan örnek orada da aranır. */
+function kalibaOturt(m, belgeMi, yan = new Map()) {
+  if (m.size + yan.size < 2) return m;
   const yil = new Date().getFullYear(), kaliplar = belgeMi ? [[0, "5000"], [0, "490"]] : [yil, yil - 1].map(y => [3, y + "0000"]);
   const fark = (d, [bas, k]) => [...k].filter((h, i) => h !== d[bas + i]).length;
-  if (![...m.keys()].some(d => kaliplar.some(k => !fark(d, k)))) return m;
+  if (![...m.keys(), ...yan.keys()].some(d => kaliplar.some(k => !fark(d, k)))) return m;
   const y = new Map();
   for (const [d, n] of m) {
     const uyan = kaliplar.filter(k => !fark(d, k)), yakin = uyan.length ? uyan : kaliplar.filter(k => fark(d, k) === 1);
@@ -437,6 +438,7 @@ function sayfaCoz(metinler) {
     // Aynı okumada tekrar eden değer tek oy sayılır.
     const bu = Object.fromEntries(ALAN_ADLARI.map(a => [a, new Set()])), yedek = new Set();
     const satirlar = metin.split(/\r?\n/);
+    let hareketVar = false, tekBasina = "";
     for (const satir of satirlar) {
       const K = kat(satir), sonra = d => { const e = K.match(d); return e && onHane(K.slice(e.index + e[0].length)); };
       for (const e of K.matchAll(IRSALIYE)) bu.irsaliye.add(e[1].replace(/^1/, "I").replace(/^0/, "O") + rakam(e[2]));   // seri harfle başlar
@@ -446,7 +448,7 @@ function sayfaCoz(metinler) {
         bu.talep.add(sonra(/ALEP N[O0][^\d]{0,3}/));
         for (const e of K.matchAll(/(?<!\d)49\d{8}(?!\d)/g)) yedek.add(e[0]);
       } else if (o.tur === "irsaliye") {
-        bu.sapNo.add(sonra(/(ELGE|SAP.{0,8}) N[O0][^\d]{0,3}/));
+        bu.sapNo.add(sonra(/(ELGE N|SAP.{0,8} N|SAP BE.{0,4}N)[O0][^\d]{0,3}/));
       } else if (o.tur === "belge") {
         const e = K.match(new RegExp(`(?<!\\d)(${RK}{10})\\s*[/|]\\s*20\\d\\d`));
         bu.belgeNo.add(e ? onHane(e[1]) : sonra(/ELGE N[O0].{0,3}ILI\W*/));
@@ -456,17 +458,24 @@ function sayfaCoz(metinler) {
         const a = satir.match(/^.{0,4}[çc][ıi]klama[^\p{L}\d]+(.+)$/iu);
         if (a && /\p{L}{3}/u.test(a[1])) bu.aciklama.add(projeDuzelt(kirp(a[1])));
         // "... 7055 D010 C 351": üretim yeri, depo, G/Ç, hareket türü
-        const h = K.match(/(?<!\S)(\d{4})\s+(?:\S{4}\s+)?(?:\S{1,2}\s+)?(351|352|101|102|411|412|415|416|909)(?!\d)/)
-          || K.match(/(?<!\S)(\d{4})\s+\S{4}\s+[GC6]\s+(\d{3})(?!\d)/);
-        if (h) { oyVer(o.uretimYeri, h[1]); oyVer(o.hareket, h[2]); }
+        const h = K.match(/(?<!\S)(\d{4})\s+(?:\S{3,6}\s+)?(?:\S{1,3}\s+)?(351|352|101|102|411|412|415|416|909)(?!\d)/)
+          || K.match(/(?<!\S)(\d{4})\s+\S{3,6}\s+\S{1,3}\s+(\d{3})(?!\d)/);
+        if (h) { oyVer(o.uretimYeri, h[1]); oyVer(o.hareket, h[2]); hareketVar = true; }
+        else tekBasina ||= K.match(/^\W*(351|352|101|102|411|412|415|416|909)\W*$/)?.[1];      // sütun ayrı satıra düşmüş
       }
+    }
+    if (!hareketVar && tekBasina) oyVer(o.hareket, tekBasina);
+    if (o.tur === "belge") {
+      bu.belgeNo.delete(null);
+      // "Belge no/Yılı" yazısı silik olsa da numaranın ardından yıl gelir: "4900200042 /:2026"
+      if (!bu.belgeNo.size) for (const e of kat(metin).matchAll(/(?<!\d)(49\d{8}|5000\d{6}) *[/|]\W{0,3}2/g)) bu.belgeNo.add(e[1]);
     }
     if (o.tur === "form") {
       const eden = birimOku(satirlar, /ALEP EDEN BIR/), edilen = birimOku(satirlar, /ALEP EDILEN BIR/);
       bu.edenIl.add(eden.il); bu.edenBirim.add(eden.birim); bu.edilenIl.add(edilen.il); bu.edilenBirim.add(edilen.birim);
     }
     // Firma adı: şirket eki taşıyan, bize ait olmayan ilk satır
-    if (o.tur === "irsaliye") bu.unvan.add(firmaKisalt(kirp(satirlar.find(x => /\b(LTD|LIMITED|ANONIM|A\.? ?S\b|SAN\b|TIC\b)/.test(kat(x)) && !/CORUH|AKSA|SAYIN/.test(kat(x))) || "")));
+    if (o.tur === "irsaliye") bu.unvan.add(firmaKisalt(kirp(satirlar.find(x => /\b(LTD|LIMITED|ANONIM|A\.? ?S\b|SAN\b|TIC\b)/.test(kat(x)) && /\p{L}{4}/u.test(firmaKisalt(kirp(x))) && !/CORUH|AKSA|SAYIN/.test(kat(x))) || "")));
     bu.talep.delete(null);
     if (!bu.talep.size) for (const d of yedek) bu.talep.add(d);
     for (const [k, k2] of Object.entries(bu)) for (const d of k2) oyVer(o[k], d);
@@ -478,6 +487,7 @@ function sayfaCoz(metinler) {
   return o;
 }
 
+const BILINEN_ADLAR = ["ENGİNDERE"];      // evraklarda sürekli geçen proje yerleri, bir okuma yerine geçer
 /* Form birim adını 16 harfte keser. Yarım kalan son kelimenin tamamı evrakın başka yerinde (formun altında, açıklamada) yazar. */
 function adTamamla(k, formdan, aciklama, sayfalar) {
   const yarim = formdan && k.deger.length === 16 && k.deger.match(/\p{L}{4,}$/u)?.[0];
@@ -487,11 +497,13 @@ function adTamamla(k, formdan, aciklama, sayfalar) {
   if (yarim && !aynen) {
     const m = new Map();
     for (const metin of sayfalar.flat())
-      for (const d of new Set((buyuk(metin).match(/\p{L}{5,}/gu) || []).filter(x => kat(x).startsWith(bas) && x.length > bas.length && x.length < bas.length + 9))) oyVer(m, d);
+      for (const d of (buyuk(metin).match(/\p{L}{5,}/gu) || []).filter(x => kat(x).startsWith(bas) && x.length > bas.length && x.length < bas.length + 9)) oyVer(m, d);
+    for (const d of BILINEN_ADLAR) if (kat(d).startsWith(bas) && d.length > bas.length) oyVer(m, d);
     const tam = yazimBirlestir(m);
     if (guvenli(tam)) k.deger = k.deger.slice(0, -yarim.length) + birinci(tam);
     else k.sorun ||= "Formda isim yarım kalmış olabilir, tamamını yaz";
   }
+  k.deger = k.deger.replace(/ DP$/i, " DEPO");
   return { ...k, deger: projeNokta(k.deger) };
 }
 /* Talep eden birimin adı; açıklama aynı adın kesilmemiş hâliyse o kullanılır. */
@@ -542,9 +554,26 @@ function aktarimBul(form, belge, topla, aciklama, sayfalar) {
 
 /* sayfalar: her sayfanın OCR metinleri. {alanlar: {ad: {deger, sorun}}, notlar} döndürür;
    alanların sırası dosya adındaki sıradır. */
+/* Sayfa düz duruyor ve okunuyor mu: evraklarda sık geçen en az dört ayrı kelime aranır. */
+const yaziliMi = m => !/IRSALIYE|SENARYO|SIPARIS|BELGE NO|TALEP/.test(kat(m)) && new Set(kat(m).match(/\b(TARIH|TARIHI|TESLIM|MALZEME|FIRMA|ELEKTRIK|ADRES|ADRESI|SAYIN|IMZA|ADET|MIKTAR|TUTANAK|ARTVIN|TELEFON|VERGI|ACIKLAMA|TOPLAM|ALAN|EDEN|ICIN|OLARAK|TARAFINDAN|URUN|SERI|MARKA|SERVIS|GARANTI|ISTANBUL|KONU|BILGI|PROJE|SAYAC|HURDA|DEPO|AMBAR|MUDURLUGU|BIRIM|NOLU|ILE|VE|BU)\b/g)).size >= 4;
+/* Sayfanın kendi aranan bilgileri tartışmasız okunduysa true: yeniden okumaya gerek yok. */
+function sayfaNet(metin, formVar) {
+  const o = sayfaCoz(metin);
+  zorEvrak = false;
+  if (o.bos || o.ek) return true;
+  // Başka il geçiyorsa ada "RİZE ARTVİN AKTARIM" yazılır, iki il de net olmalı
+  if (o.tur === "form" && [...o.edenIl.keys(), ...o.edilenIl.keys()].some(x => kat(x) !== "ARTVIN") && !(guvenli(o.edenIl) && guvenli(o.edilenIl))) return false;
+  return { belge: ["belgeNo", ...((o.tutanakNo.size && !formVar) || (birinci(o.belgeNo).startsWith("5000") && birinci(o.hareket) === "101") ? [] : ["hareket"]), "aciklama"], form: ["talep", "edenBirim", "edilenBirim"], irsaliye: ["irsaliye"], tutanak: ["tutanakNo"] }[o.tur]
+    ?.every(k => guvenli(k === "belgeNo" || k === "hareket" ? o[k] : yazimBirlestir(o[k]))) || false;
+}
 function coz(sayfalar) {
   zorEvrak = sayfalar.some(m => m.length >= 9);
-  const hepsi = sayfalar.map(sayfaCoz), turden = t => hepsi.filter(s => s.tur === t);
+  const hepsi = sayfalar.map((m, i) => {
+    const o = sayfaCoz(m);
+    // Net olduğu için yeniden okunmayan sayfa, çok okunanlarla aynı ağırlıkta sayılsın
+    if (zorEvrak && m.length < 9) for (const k of ["irsaliye", "talep", "sapNo", "belgeNo", "fisBelge"]) o[k] = new Map([...o[k]].map(([d, n]) => [d, n * 2]));
+    return o;
+  }), turden = t => hepsi.filter(s => s.tur === t);
   const topla = (l, k) => birlestir(...l.map(s => s[k]));
   const irs = turden("irsaliye"), form = turden("form"), belge = turden("belge");
   const taninmayan = hepsi.flatMap((s, i) => s.tur || s.bos || s.ek ? [] : [i + 1]);
@@ -561,12 +590,19 @@ function coz(sayfalar) {
   const tutanakNo = topla(belge, "tutanakNo"), tutanak = turden("tutanak");
   // Tutanağın arkasına eski form, irsaliye ve belgeler eklenmiş olabilir; ada yalnız tutanak no'yu taşıyan belgeler girer.
   const ekli = form.length || irs.length;
-  if (ekli ? guvenli(tutanakNo) : tutanak.length || tutanakNo.size) {
+  // Formlu çıkışın belgelerine de tutanak no yazılabiliyor; 101'i o numarayı taşıyan formlu evrak çıkıştır, tutanak değil
+  const formluCikis = form.length && belge.some(s => s.tutanakNo.size && birinci(s.belgeNo).startsWith("5000") && !guvenli(new Map([...s.hareket].filter(([h]) => h !== "101"))));
+  if (!formluCikis && (ekli ? guvenli(tutanakNo) : tutanak.length || tutanakNo.size)) {
     const eskiMi = s => ekli && !s.tutanakNo.size && guvenli(s.hareket) && /^(351|101)$/.test(birinci(s.hareket));
-    const eski = belge.filter(eskiMi).length;
+    const eskiler = belge.filter(eskiMi), eski = eskiler.length;
     if (eski) notlar.push(`Tutanağa eklenmiş ${eski} eski belge ada katılmadı.`);
     belge.splice(0, belge.length, ...belge.filter(s => !eskiMi(s)));
     const alan = { "Tutanak no": ikili(tutanakNo, topla(tutanak, "tutanakNo")) };
+    // Tutanakla birlikte kesilen irsaliye ada girer; eski evrakın irsaliyesi (başka yıl veya eski belgede geçen) girmez
+    const eskiIrs = topla(eskiler, "irsaliye"), yil = alan["Tutanak no"].deger.slice(3, 7);
+    const tutIrs = new Map([...seriUygula(topla(irs, "irsaliye"), "AAA")].filter(([d]) => d.slice(3, 7) === yil && !eskiIrs.has(d)));
+    if (tutIrs.size) alan["İrsaliye No"] = karar(tutIrs);
+    else if (!eski && irs.some(s => !s.irsaliye.size)) alan["İrsaliye No"] = { deger: "", yok: true, sorun: "İrsaliye sayfası var ama numarası okunamadı. Tutanağa ait değilse boş bırak" };
     // Aynı belge iki kez taranmışsa da her sayfa ayrı yazılır.
     belge.forEach((s, i) => alan[`${i + 1}. belge no`] = karar(s.belgeNo));
     if (!belge.length) alan["1. belge no"] = { deger: "", sorun: "Giriş/çıkış belgesi bulunamadı" };
@@ -583,18 +619,40 @@ function coz(sayfalar) {
   let seri = seriBul(topla(hepsi, "irsaliye"));
   // Kendi evrakımızda (sipariş formu veya SAP belge no varsa) seri AAA'dır; A'ya benzeyen harfler düzeltilir.
   if ((form.length || sapNo.size) && /^(?=.*A)[ARZMH4]{3}$/.test(seri)) seri = "AAA";
-  const irsAna = seriUygula(topla(irs, "irsaliye"), seri), irsYan = seriUygula(topla(belge, "irsaliye"), seri);
+  // Silik baskıda sıfır 9, 6 veya 8 okunabiliyor (0000 96302). Aynı evrakta tek farkı o hanenin 0 olması olan numara en az iki kez okunduysa doğrusu odur.
+  const irsHepsi = seriUygula(topla(hepsi, "irsaliye"), seri), sifirla = m => {
+    const y = new Map();
+    for (const [d, n] of m) { const z = d.slice(0, 11) + "0" + d.slice(12); oyVer(y, d.startsWith("AAA") && irsHepsi.get(z) > 1 ? z : d, n); }
+    return y;
+  };
+  const irsHam = sifirla(seriUygula(topla(irs, "irsaliye"), seri)), irsYan = sifirla(kalibaOturt(seriUygula(topla(belge, "irsaliye"), seri), false, irsHam));
+  const irsAna = kalibaOturt(irsHam, false, irsYan);
   if (irs.length || irsYan.size) irsaliye = ikili(irsAna, irsYan);
   else if (taninmayan.length) irsaliye = { deger: "", yok: true, sorun: `Sayfa ${taninmayan.join(", ")} tanınamadı. İrsaliye yoksa boş bırak` };
+  // 101'e irsaliye no elle girilir, yanlış yazılabilir: irsaliyenin kendisinde başka numara görüldüyse sor
+  const kendi = birinci(irsAna);
+  if (irsAna.get(kendi) > 1 && !irsaliye.sorun && irsaliye.deger !== kendi)
+    irsaliye = { deger: kendi, sorun: `İrsaliyede ${kendi}, 101 belgesinde ${irsaliye.deger} yazıyor gibi` };
 
+  // Aynı numara bir sayfada net ama farklıysa okuma sayısı üstünlüğüne bakılmaz, sorulur
+  const ayri = [...irs, ...belge].map(s => sifirla(kalibaOturt(seriUygula(s.irsaliye, seri), false, birlestir(irsHam, irsYan)))).filter(guvenli).map(birinci).find(d => d !== irsaliye.deger);
+  if (ayri && !irsaliye.sorun) irsaliye.sorun = `Sayfalar uyuşmuyor: ${irsaliye.deger}, ${ayri}`;
+
+  if (irsaliye.deger.startsWith("AAA") && !/^AAA20\d\d0000/.test(irsaliye.deger)) irsaliye.sorun ||= "Numara alışılmışın dışında, kontrol et";
+
+  const formTalep = birinci(topla(form, "talep")), bagli = topla(belge, "fisBelge");
   const kume = { "351": [], "352": [], "101": [], "102": [], diger: [], q: [] };
   for (const s of belge) {
     let no = karar(s.belgeNo);
     if (no.sorun && no.deger && s.belgeNo.size === 1 && sapNo.has(no.deger)) no = { deger: no.deger, sorun: "" };
     let h = birinci(s.hareket);
     if (h === "352" && sapNo.has(no.deger)) h = "351";      // irsaliyede yazan SAP belgesi çıkışın kendisidir
+    // Fiş no'su formdaki talep no olan veya 101'in fiş no'sunda geçen 490'lı belge, hareket türü silik de olsa 351'dir
+    const cikisMi = no.deger.startsWith("490") && !guvenli(s.hareket) && ((formTalep && s.talep.has(formTalep)) || bagli.get(no.deger) > 1);
+    if (cikisMi) h = "351";
+    if (no.deger && !/^(49|50)/.test(no.deger)) no.sorun ||= "Numara alışılmışın dışında, kontrol et";
     let yer = kume[h] ? h : /^41[1256]$/.test(h) ? "q" : h ? "diger" : null;
-    if (yer && !guvenli(s.hareket) && !(yer === "351" && sapNo.has(no.deger)) && !(yer === "101" && no.deger.startsWith("50")))
+    if (yer && !cikisMi && !guvenli(s.hareket) && !(yer === "351" && sapNo.has(no.deger)) && !(yer === "101" && no.deger.startsWith("50")))
       no.sorun ||= "Hareket türü net okunamadı, kontrol et";
     if (!yer) {
       yer = no.deger.startsWith("50") ? "101" : "351";
@@ -610,7 +668,7 @@ function coz(sayfalar) {
     // 102, 101'in hemen ardından kesilir: en çok okunan numara da buna uyuyorsa doğrudur
     else if (ters === "102" && x.sorun.startsWith("Farklı okundu") && kume[asil].some(a => !a.sorun && +a.deger + 1 === +x.deger)) x.sorun = "";
   }
-  const tek = l => l.length < 2 ? l[0] : { deger: l[0].deger, sorun: "Birden fazla belge var: " + l.map(x => x.deger || "?").join(", ") };
+  const tek = l => l.length < 2 ? l[0] : { deger: l.map(x => x.deger).filter(Boolean).join("-"), sorun: "Birden fazla belge var, fazlaysa sil: " + l.map(x => x.deger || "?").join(", ") };
   const cok = l => ({ deger: l.map(x => x.deger).join("-"), sorun: l.map(x => x.sorun).filter(Boolean).join("; ") });
   // Q kaldırma belgesinin açıklaması farklı oluyor ("Q KALDIRMA"), isme katılmaz.
   const aciklama = yazimBirlestir(topla(belge.filter(s => !/^41[1256]$/.test(birinci(s.hareket))), "aciklama"));
@@ -635,7 +693,8 @@ function coz(sayfalar) {
   }
 
   // ---- Çıkış ve aktarım ----
-  const alan = { "İrsaliye No": irsaliye };
+  const formTutanak = topla(tutanak, "tutanakNo");      // formun yanında kaşeli tutanak da varsa numarası başa yazılır
+  const alan = { ...(formTutanak.size ? { "Tutanak no": karar(formTutanak) } : {}), "İrsaliye No": irsaliye };
   // Fiş no alanına bazen talep no yerine başka şey yazılıyor; formdaki numara esastır.
   alan["Talep No"] = ikili(topla(form, "talep"), topla(belge, "talep"), true);
   alan["Talep No"].sorun ||= karisikMi(form, "talep");
@@ -823,13 +882,17 @@ const parcaUrl = id => {
   return URL.createObjectURL(new Blob([b], { type: "text/javascript" }));
 };
 pdfjsLib.GlobalWorkerOptions.workerPort = new Worker(parcaUrl("pdf-isci"));
+// Sayfa açılınca motor arkada hazırlanır, ilk evrak beklemez
+setTimeout(() => motorAl().catch(() => {}), 600);
 let motor;
 function motorAl() {
   if (motor) return motor;
   const sinir = new Promise((_, ret) => setTimeout(ret, 60000, new Error("Okuma motoru başlamadı. Sayfayı güncel Edge veya Chrome ile aç.")));
   return motor = Promise.race([sinir, (async () => {
     const yol = parcaUrl("ocr-isci"), havuz = Tesseract.createScheduler();
-    const adet = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
+    // Bir-iki çekirdek ekrana ve çizime kalsın; belleği az makinede okuyucu sayısı artmasın
+    const cekirdek = navigator.hardwareConcurrency || 2, tavan = (navigator.deviceMemory || 4) >= 8 ? 8 : 4;
+    const adet = Math.max(1, Math.min(tavan, cekirdek - (cekirdek > 4 ? 2 : 1)));
     await Promise.all(Array.from({ length: adet }, async () => {
       const w = await Tesseract.createWorker("tur", 1, {
         workerPath: yol, workerBlobURL: false, langPath: "https://gomulu.invalid", cacheMethod: "none",
@@ -845,8 +908,34 @@ const TAM = [0, 0, 1, 1];
 // Numaraların bulunduğu bölgeler: [sol, üst, sağ, alt], sayfaya oranla.
 const BOLGE = {
   belge: [[0, .05, 1, .34]], form: [[0, .08, 1, .36]],
-  irsaliye: [[.55, .2, 1, .5], [0, .62, 1, .84]], tutanak: [[0, .05, 1, .24]],
+  irsaliye: [[.65, .17, 1, .52], [0, .62, 1, .84]], tutanak: [[0, .05, 1, .24]],
 };
+// İlk bakış: aranan her şey sayfanın üst yarısındadır; imza, kaşe ve boşluk okunmaz.
+const UST = [0, 0, 1, .4], UST_YARI = [0, 0, 1, .5];
+function renkSil(c, t) {      // renkli imza ve kaşeyi beyaza çevir
+  const g = c.getImageData(0, 0, t.width, t.height), d = g.data;
+  for (let i = 0; i < d.length; i += 4)
+    if (Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]) > 70) d[i] = d[i + 1] = d[i + 2] = 255;
+  c.putImageData(g, 0, 0);
+}
+/* Tablo çizgileri numaranın üstüne bindiği için okumayı bozar: uzun yatay ve dikey koyu çizgileri beyaza çevirir. */
+function cizgiSil(t) {
+  const G = t.width, Y = t.height, c = t.getContext("2d"), g = c.getImageData(0, 0, G, Y), d = g.data;
+  const koyu = new Uint8Array(G * Y), sil = new Uint8Array(G * Y), UZUN = Math.round(Math.min(G, Y) * .09);
+  for (let i = 0; i < koyu.length; i++) koyu[i] = d[i * 4 + 1] < 150;
+  const tara = (dis, ic, yer, uzun) => {
+    for (let a = 0; a < dis; a++) for (let b = 0, bas = 0; b <= ic; b++) {
+      if (b < ic && koyu[yer(a, b)]) continue;
+      if (b - bas > uzun) for (let k = bas; k < b; k++) sil[yer(a, k)] = 1;
+      bas = b + 1;
+    }
+  };
+  tara(Y, G, (y, x) => y * G + x, UZUN);
+  tara(G, Y, (x, y) => y * G + x, UZUN);
+  for (let y = 0; y < Y; y++) for (let x = 0; x < G; x++) if (sil[y * G + x])
+    for (let b = Math.max(0, y - 1); b <= Math.min(Y - 1, y + 1); b++) for (let a = Math.max(0, x - 1); a <= Math.min(G - 1, x + 1); a++) { const i = (b * G + a) * 4; d[i] = d[i + 1] = d[i + 2] = 255; }
+  c.putImageData(g, 0, 0);
+}
 async function ciz(sayfa, dpi, don, [x1, y1, x2, y2] = TAM, murekkepSil = false) {
   const scale = dpi / 72, rotation = (sayfa.rotate + don) % 360, v = sayfa.getViewport({ scale, rotation });
   const t = document.createElement("canvas");
@@ -857,12 +946,28 @@ async function ciz(sayfa, dpi, don, [x1, y1, x2, y2] = TAM, murekkepSil = false)
     canvasContext: c, intent: "print",
     viewport: sayfa.getViewport({ scale, rotation, offsetX: -v.width * x1, offsetY: -v.height * y1 }),
   }).promise;
-  if (murekkepSil) {      // renkli imza ve kaşeyi beyaza çevir
-    const g = c.getImageData(0, 0, t.width, t.height), d = g.data;
-    for (let i = 0; i < d.length; i += 4)
-      if (Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]) > 70) d[i] = d[i + 1] = d[i + 2] = 255;
-    c.putImageData(g, 0, 0);
-  }
+  if (murekkepSil) renkSil(c, t);
+  return t;
+}
+/* Taranmış sayfa tek bir resimdir: bir kez açılıp kendi çözünürlüğünde saklanır, sonraki her okuma ondan kesilir. Değilse null. */
+async function taramaAl(sayfa) {
+  const o = await sayfa.getOperatorList({ intent: "print" }), R = pdfjsLib.OPS;
+  const resim = o.fnArray.flatMap((f, i) => f === R.paintImageXObject ? [o.argsArray[i]] : []);
+  const v = sayfa.getViewport({ scale: 1 }), dpi = resim.length === 1 ? Math.max(resim[0][1], resim[0][2]) / Math.max(v.width, v.height) * 72 : 0;
+  return dpi >= 100 && dpi <= 320 && !o.fnArray.includes(R.showText) ? ciz(sayfa, dpi, 0) : null;
+}
+async function kes(p, dpi, don, bolge = TAM, murekkepSil = false) {
+  const h = await (p.tarama ??= taramaAl(p.s));
+  if (!h) return ciz(p.s, dpi, don, bolge, murekkepSil);
+  const [x1, y1, x2, y2] = bolge, v = p.s.getViewport({ scale: dpi / 72 }), yan = don % 180 !== 0;
+  const G = yan ? v.height : v.width, Y = yan ? v.width : v.height, t = document.createElement("canvas");
+  t.width = Math.round(G * (x2 - x1)); t.height = Math.round(Y * (y2 - y1));
+  const c = t.getContext("2d", { willReadFrequently: murekkepSil });
+  c.fillStyle = "#fff"; c.fillRect(0, 0, t.width, t.height);
+  c.imageSmoothingQuality = "high";
+  c.translate(G / 2 - G * x1, Y / 2 - Y * y1); c.rotate(don * Math.PI / 180);
+  c.drawImage(h, -v.width / 2, -v.height / 2, v.width, v.height);
+  if (murekkepSil) renkSil(c, t);
   return t;
 }
 /* Sayfanın eğimi (derece): satırlar yataya geldiğinde satır toplamları en keskin değişir. */
@@ -928,19 +1033,36 @@ async function pdfOku(dosya, bildir) {
     const oku = async (p, dpi, don = p.don, bolge, sil, net) => {
       const a = asama;
       a.plan++;
-      let t = await ciz(p.s, dpi, don, bolge, sil);
+      let t = await kes(p, dpi, don, bolge, sil);
+      if (p.tablo && bolge && bolge !== UST && !net) cizgiSil(t);
       if (net) { const ham = t; t = netlestir(ham, await (p.egim ??= egimBul(p.s, don)), net); ham.width = ham.height = 0; }
       const b = await blobYap(t, "image/png");
       t.width = t.height = 0;
-      const { data } = await havuz.addJob("recognize", b, { rotateAuto: true });
+      // Eğimi ilk okuma ölçer; aynı sayfanın sonraki okumaları yeniden ölçmeden onu kullanır
+      const duz = net || don !== p.aciDon ? { rotateAuto: true } : { rotateRadians: p.aci };
+      const { data } = await havuz.addJob("recognize", b, duz);
+      if (!net && duz.rotateAuto) { p.aci = data.rotateRadians || 0; p.aciDon = don; }
       a.biten++;
       bildir(enCok = Math.max(enCok, a.taban + a.pay * a.biten / a.plan));
       return data.text;
     };
     await Promise.all(sayfalar.map(async p => {
-      p.metin = await Promise.all([200, 300].map(d => oku(p, d)));
-      const c = sayfaCoz(p.metin);
-      if (c.tur || c.bos || c.ek) return;
+      p.metin = [await oku(p, 200, 0, UST)];
+      let c = sayfaCoz(p.metin);
+      if (c.ek) return;
+      if (c.tur) {      // ikinci okuma yalnız numaraların bulunduğu bölgeden; firma irsaliyesinin düzeni belli olmaz, tamamı okunur
+        p.tablo = c.tur === "irsaliye";
+        const bolge = p.tablo && c.unvan.size ? [TAM] : BOLGE[c.tur];
+        const [bir, iki] = await Promise.all([Promise.all(bolge.map(b => oku(p, 300, 0, b))), p.tablo && oku(p, 400, 0, bolge[0] === TAM ? UST_YARI : bolge[0])]);
+        p.metin.push(bir.join("\n"), ...(iki ? [iki] : []));
+        return;
+      }
+      p.metin = [await oku(p, 200)];
+      c = sayfaCoz(p.metin);
+      if (c.bos || c.ek) return;
+      if (!c.tur && yaziliMi(p.metin[0])) { p.ekSayfa = true; return; }      // düz duran, okunaklı ama bizim belgelerden değil
+      p.metin.push(await oku(p, 300));
+      if (turBul(p.metin)) return;
       for (const don of [180, 90, 270]) {      // sayfa ters veya yan taranmış olabilir
         const m = await oku(p, 200, don);
         if (turBul([m])) { p.don = don; p.metin = [m, await oku(p, 300)]; return; }
@@ -962,8 +1084,13 @@ async function pdfOku(dosya, bildir) {
     ];
     for (const [i, tur] of turlar.entries()) {
       if (!sorunlu(sonuc)) break;
+      // Yalnız net okunamayan sayfalar yeniden okunur; hepsi netse sorun sayfalar arasındadır, bir kez hepsine bakmak yeter
+      const formVar = sayfalar.some(p => turBul(p.metin) === "form");
+      const kayip = Object.values(sonuc.alanlar).some(x => /tanınamadı|bulunamadı/.test(x.sorun));
+      const zayif = sayfalar.filter(p => turBul(p.metin) || kayip ? !sayfaNet(p.metin, formVar) : false);
+      if (!zayif.length && i) break;
       asama = { taban: [.7, .82, .92][i], pay: [.12, .1, .07][i], plan: 0, biten: 0 };
-      await Promise.all(sayfalar.filter(p => !sayfaCoz(p.metin).bos).map(async p => p.metin.push(...await Promise.all(tur(p)))));
+      await Promise.all((zayif.length ? zayif : sayfalar.filter(p => { const c = sayfaCoz(p.metin); return !c.bos && !c.ek; })).map(async p => p.metin.push(...await Promise.all(tur(p)))));
       sonuc = sonucAl();
     }
     return { sonuc, donler: sayfalar.map(p => p.don) };
@@ -1118,10 +1245,11 @@ const Sayac = (() => {
   const kutu = document.getElementById("sayac"), KAT = 7;
   kutu.innerHTML = Array.from({ length: KAT }, (_, n) => `<svg aria-hidden="true" class="${n === KAT - 1 ? "on" : ""}" style="--n:${n}" viewBox="0 0 560 186">
     <g class="sure"></g><g class="yuzde"></g><g class="sure dosya"></g><g class="yuzde adet"></g><path class="oluk" d="M4 102H556"/><path class="dolu" pathLength="100" d="M4 102H556"/></svg>`).join("");
-  let toplam = 0, biten = 0, simdi = 0, bas = 0, son = 0, saat, onceki = "";
+  const suren = new Map();      // okunan evrak -> ilerlemesi
+  let toplam = 0, biten = 0, bas = 0, son = 0, saat, onceki = "";
   function goster() {
     const sn = Math.floor(((son || performance.now()) - (bas || performance.now())) / 1000), iki = n => String(n).padStart(2, "0");
-    const oran = toplam ? Math.min(100, Math.floor((biten + simdi) / toplam * 100)) : 0;
+    const oran = toplam ? Math.min(100, Math.floor((biten + [...suren.values()].reduce((a, b) => a + b, 0)) / toplam * 100)) : 0;
     const sure = `${iki(Math.floor(sn / 60) % 100)}:${iki(sn % 60)}`, yuzde = "%" + oran, adet = toplam ? `${biten}/${toplam}` : "0";
     if (onceki === sure + yuzde + adet) return;
     onceki = sure + yuzde + adet;
@@ -1137,25 +1265,27 @@ const Sayac = (() => {
   goster();
   return {
     ekle() {
-      if (biten === toplam) { toplam = biten = simdi = son = 0; bas = performance.now(); clearInterval(saat); saat = setInterval(goster, 250); }
+      if (biten === toplam) { toplam = biten = son = 0; bas = performance.now(); clearInterval(saat); saat = setInterval(goster, 250); }
       toplam++; goster();
     },
-    ilerle(oran) { simdi = Math.min(oran, .99); goster(); },
-    bitir() {
-      biten++; simdi = 0;
+    ilerle(is, oran) { suren.set(is, Math.min(oran, .99)); goster(); },
+    bitir(is) {
+      biten++; suren.delete(is);
       if (biten === toplam) { son = performance.now(); clearInterval(saat); }
       goster();
     },
   };
 })();
 /* Fotoğrafı derinlik haritasıyla kabartıp WebGL'de çizer: duruşu ve yüzü aynı kalır, bakış açısı değişir.
-   Ekran kartı yoksa daha küçük ve seyrek çizer; WebGL hiç yoksa null döner, düz fotoğraf salınır. */
+   Çözünürlük hiç düşmez; bilgisayar zorlanırsa yalnız kareler seyrekleşir. WebGL hiç yoksa null döner, düz fotoğraf salınır. */
 async function ucBoyut(foto, derinlik) {
   if (!derinlik) return null;
   const tuval = document.getElementById("uc"), kok = document.documentElement;
   let gl = tuval.getContext("webgl", { alpha: true, antialias: true, failIfMajorPerformanceCaveat: true });
-  let kalite = 1.5, ara = 30;                                       // piksel yoğunluğu, kareler arası en az ms
-  if (!gl) { gl = tuval.getContext("webgl", { alpha: true, antialias: false }); kalite = .6; ara = 48; }
+  let enAz = 30;                                                    // kareler arası en az ms
+  const kartli = !!gl;
+  if (!gl) { gl = tuval.getContext("webgl", { alpha: true, antialias: false }); enAz = 60; }
+  let ara = enAz;
   if (!gl) return null;
   const harita = new Image();
   harita.src = derinlik;
@@ -1199,11 +1329,13 @@ void main(){
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS) || !gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS)) return null;
   gl.useProgram(prog);
   const U = Object.fromEntries(["d", "f", "renk", "isik", "tara", "guc", "kip", "aci", "ileri", "en", "pay", "geri", "kay"].map(a => [a, gl.getUniformLocation(prog, a)]));
-  const NX = kalite < 1 ? 60 : 110, NY = kalite < 1 ? 110 : 200, nokta = [], ucgen = [];
+  const NX = kartli ? 110 : 60, NY = kartli ? 200 : 110, nokta = [], ucgen = [];
   for (let y = 0; y <= NY; y++) for (let x = 0; x <= NX; x++) {
     nokta.push(x / NX, y / NY);
     if (x < NX && y < NY) { const a = y * (NX + 1) + x, b = a + NX + 1; ucgen.push(a, b, a + 1, a + 1, b, b + 1); }
   }
+  const ag = ucgen.length, son1 = NY * (NX + 1);                    // ışıma düz bir dikdörtgendir, ağın dört köşesi yeter
+  ucgen.push(0, son1, NX, NX, son1, son1 + NX);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(nokta), gl.STATIC_DRAW);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
@@ -1225,7 +1357,18 @@ void main(){
     c.drawImage(foto, t.width * PAY / o, t.height * PAY / o, t.width / o, t.height / o);
     return doku(t);
   };
-  const D = { foto: doku(foto), derin: doku(harita), dar: isima(2), genis: isima(13) };
+  // Fotoğraf ikinin kuvveti boyuta büyütülür ki küçük kopyaları üretilebilsin; her boyda pürüzsüz görünür
+  const buyukFoto = () => {
+    const b = document.createElement("canvas"), c = b.getContext("2d");
+    b.width = 1024; b.height = 2048;
+    c.imageSmoothingQuality = "high"; c.drawImage(foto, 0, 0, 1024, 2048);
+    const t = doku(b), x = gl.getExtension("EXT_texture_filter_anisotropic");
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    if (x && kartli) gl.texParameterf(gl.TEXTURE_2D, x.TEXTURE_MAX_ANISOTROPY_EXT, 4);
+    return t;
+  };
+  const D = { foto: buyukFoto(), derin: doku(harita), dar: isima(2), genis: isima(13) };
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, D.derin);
   gl.activeTexture(gl.TEXTURE0);
   gl.uniform1i(U.d, 1); gl.uniform1i(U.f, 0); gl.uniform1f(U.en, EN);
@@ -1239,11 +1382,12 @@ void main(){
   function ciz(an) {
     ucus = requestAnimationFrame(ciz);
     if (an - son < ara) return;                                     // 30 kare/sn yeter, okumaya güç kalsın
-    // Kasmaya başlarsa çözünürlüğü kademe kademe düşür (sekme arkadayken geçen süre sayılmaz)
-    if (an - son < 1000 && (agir = Math.max(0, agir + (an - son > ara + 45 ? 1 : -1))) > 12 && kalite > .5) { kalite = Math.max(.5, kalite * .7); agir = 0; }
-    const dt = Math.min(.05, (an - son) / 1000), t = an / 1000;
+    // Zorlanırsa kareleri seyrekleştir, rahatlayınca geri al (sekme arkadayken geçen süre sayılmaz)
+    if (an - son < 1000) agir = an - son > ara + 45 ? Math.max(0, agir) + 1 : Math.min(0, agir) - 1;
+    if (agir > 6) { ara = Math.min(140, ara * 1.4); agir = 0; } else if (agir < -40) { ara = Math.max(enAz, ara / 1.4); agir = 0; }
+    const dt = Math.min(.15, (an - son) / 1000), t = an / 1000;
     son = an;
-    const oran = Math.min(devicePixelRatio, kalite), g = Math.round(tuval.clientWidth * oran), y = Math.round(tuval.clientHeight * oran);
+    const oran = Math.min(2, Math.max(1, devicePixelRatio)), g = Math.round(tuval.clientWidth * oran), y = Math.round(tuval.clientHeight * oran);
     if (!g || !y) return;
     if (tuval.width !== g || tuval.height !== y) { tuval.width = g; tuval.height = y; }
     const yumusa = 1 - Math.exp(-dt * 6);
@@ -1259,7 +1403,7 @@ void main(){
     gl.disable(gl.DEPTH_TEST);
     const hale = (d, r, guc, x, yy) => {
       gl.bindTexture(gl.TEXTURE_2D, d); gl.uniform3fv(U.renk, r); gl.uniform1f(U.guc, guc); gl.uniform2f(U.kay, x, yy);
-      gl.drawElements(gl.TRIANGLES, ucgen.length, gl.UNSIGNED_SHORT, 0);
+      gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, ag * 2);
     };
     if (renk.koyu) { hale(D.genis, renk.ana, .75, 0, 0); hale(D.dar, renk.ana.map(x => .45 + x * .55), .9, 0, 0); }
     else hale(D.genis, [.06, .1, .18], .42, -h.x * .12, -.025);
@@ -1268,7 +1412,7 @@ void main(){
     gl.uniform1i(U.kip, 0); gl.uniform1f(U.pay, 0); gl.uniform2f(U.kay, 0, 0);
     gl.uniform3fv(U.renk, renk.serit); gl.uniform3f(U.isik, -h.x * 3, 1, 0);
     gl.uniform1f(U.guc, h.tara); gl.uniform1f(U.tara, .5 - .62 * Math.cos(t * 1.45));
-    gl.drawElements(gl.TRIANGLES, ucgen.length, gl.UNSIGNED_SHORT, 0);
+    gl.drawElements(gl.TRIANGLES, ag, gl.UNSIGNED_SHORT, 0);
   }
   tuval.addEventListener("webglcontextlost", () => { calis(false); });
   const calis = evet => {
@@ -1346,7 +1490,14 @@ const Isa = (() => {
   };
 })();
 
-let sira = Promise.resolve();
+/* Aynı anda iki evrak okunur: birinin son sayfası beklenirken okuyucular boş durmaz. */
+const kuyruk = [];
+let calisan = 0;
+async function isle() {
+  if (calisan >= 2 || !kuyruk.length) return;
+  calisan++;
+  try { await kuyruk.shift()(); } finally { calisan--; isle(); }
+}
 function ekle(dosyalar) {
   Adet.ekle(dosyalar.length);
   for (const dosya of dosyalar) {
@@ -1355,11 +1506,11 @@ function ekle(dosyalar) {
     liste.prepend(kart);
     Isa.basla();
     Sayac.ekle();
-    sira = sira.then(async () => {
+    kuyruk.push(async () => {
       try {
         if (!/\.pdf$/i.test(dosya.name)) throw new Error("Bu dosya PDF değil.");
         durum.textContent = "Okunuyor…";
-        const s = await pdfOku(dosya, oran => { durum.textContent = `Okunuyor… %${Math.round(oran * 100)}`; Sayac.ilerle(oran); });
+        const s = await pdfOku(dosya, oran => { durum.textContent = `Okunuyor… %${Math.round(oran * 100)}`; Sayac.ilerle(kart, oran); });
         const alanlar = Object.values(s.sonuc.alanlar);
         if (alanlar.some(x => x.sorun)) await duzelttir(kart, dosya, s);
         else await tamamla(kart, dosya, alanlar.map(x => x.deger), s);
@@ -1369,9 +1520,10 @@ function ekle(dosyalar) {
         durum.textContent = "Açılamadı: " + ({ InvalidPDFException: "PDF bozuk.", PasswordException: "PDF şifreli." }[h?.name] || h?.message || h);
         dugmeGuncelle();
       }
-      Sayac.bitir();
+      Sayac.bitir(kart);
       Isa.bitir(kart);
     });
+    isle();
   }
 }
 const id = x => document.getElementById(x);
