@@ -613,7 +613,7 @@ End Sub
 ' Sayfadaki BASLAT dugmesi cagirir (modAKSORA_ANALIZ: IRSALIYE sayfasi).
 ' hedefG / aliciG / tcG bos olabilir: hafizadan gelir. Donus: True = bono tamamlandi.
 Public Function IRS_CALISTIR(ByVal bono As String, ByVal hedefG As String, ByVal aliciG As String, _
-    ByVal soforG As String, ByVal tcG As String, ByVal plakaG As String) As Boolean
+    ByVal soforG As String, ByVal tcG As String, ByVal plakaG As String, Optional ByVal irsaliyesiz As Boolean = False) As Boolean
     Dim ses As Object, hata As String, r As Long, k As Long
     Dim hedef As String, alici As String, depo As String, sofor As String, tc As String, plaka As String
     Dim durum As String, cikis As String, irsNo As String, giris As String, kalem As Long, t As String
@@ -626,7 +626,8 @@ Public Function IRS_CALISTIR(ByVal bono As String, ByVal hedefG As String, ByVal
         Exit Function
     End If
     Set wsH = IRS_SAYFA(IRS_HAFIZA, Array("Hedef", "Alýcý", "Depo", "Son þoför", "Son TC", "Son plaka"))
-    Set wsG = IRS_SAYFA(IRS_GECMIS, Array("Tarih", "Bono", "Hedef", "Kalem", "Çýkýþ belgesi", "Ýrsaliye no", "Giriþ belgesi", "Durum", "Þoför", "Plaka"))
+    Set wsG = IRS_SAYFA(IRS_GECMIS, Array("Tarih", "Bono", "Hedef", "Kalem", "Çýkýþ belgesi", "Ýrsaliye no", "Giriþ belgesi", "Durum", "Þoför", "Plaka", "Tür"))
+    If Len(CStr(wsG.Range("K1").Value2)) = 0 Then IRS_YAZ wsG, 1, 11, "Tür"
     deneme = (CLng(Val(CStr(wsH.Range("H1").Value2))) < IRS_DENEME_SAYI)
     r = IRS_GECMIS_BUL(wsG, bono)
     If r > 0 Then
@@ -647,6 +648,7 @@ Public Function IRS_CALISTIR(ByVal bono As String, ByVal hedefG As String, ByVal
         hedef = CStr(wsG.Cells(r, 3).Value2): kalem = CLng(Val(CStr(wsG.Cells(r, 4).Value2)))
         cikis = CStr(wsG.Cells(r, 5).Value2): irsNo = CStr(wsG.Cells(r, 6).Value2): giris = CStr(wsG.Cells(r, 7).Value2)
         sofor = CStr(wsG.Cells(r, 9).Value2): plaka = CStr(wsG.Cells(r, 10).Value2)
+        irsaliyesiz = (CStr(wsG.Cells(r, 11).Value2) = "IRSALIYESIZ")
         hr = IRS_HEDEF_BUL(wsH, hedef)
         If hr > 0 Then alici = CStr(wsH.Cells(hr, 2).Value2): tc = CStr(wsH.Cells(hr, 5).Value2)
         If Len(aliciG) > 0 Then alici = IRS_BUYUK(aliciG)
@@ -659,7 +661,7 @@ Public Function IRS_CALISTIR(ByVal bono As String, ByVal hedefG As String, ByVal
             If Len(durum) = 0 Then Exit Function
             cikis = CStr(wsG.Cells(r, 5).Value2): giris = CStr(wsG.Cells(r, 7).Value2)
         End If
-        If IRS_ADIM_NO(durum) < IRS_ADIM_NO("IRSALIYE") Then
+        If IRS_ADIM_NO(durum) < IRS_ADIM_NO("IRSALIYE") And Not irsaliyesiz Then
             If Len(soforG) > 0 Then sofor = soforG
             If Len(plakaG) > 0 Then plaka = plakaG
             If Not IRS_SURUCU_DOGRULA(sofor, tcG, tc, plaka) Then Exit Function
@@ -668,7 +670,7 @@ Public Function IRS_CALISTIR(ByVal bono As String, ByVal hedefG As String, ByVal
         End If
     Else
         sofor = soforG: plaka = plakaG
-        If Len(sofor) = 0 Or Len(plakaG) = 0 Then
+        If Not irsaliyesiz And (Len(sofor) = 0 Or Len(plakaG) = 0) Then
             MsgBox "Þoför adý soyadý ve plaka gerekli.", vbExclamation, "AKSORA | ÝRSALÝYE"
             Exit Function
         End If
@@ -686,17 +688,29 @@ Public Function IRS_CALISTIR(ByVal bono As String, ByVal hedefG As String, ByVal
         If Len(aliciG) > 0 Then IRS_YAZ wsH, hr, 2, IRS_BUYUK(aliciG)
         hedef = CStr(wsH.Cells(hr, 1).Value2): alici = CStr(wsH.Cells(hr, 2).Value2)
         tc = CStr(wsH.Cells(hr, 5).Value2)
-        If Not IRS_SURUCU_DOGRULA(sofor, tcG, tc, plaka) Then Exit Function
-        t = "Bono:  " & bono & vbCrLf & "Hedef:  " & hedef & IIf(Len(depo) > 0, "   (depo " & depo & ")", "") & vbCrLf & _
+        If irsaliyesiz Then
+            sofor = vbNullString: plaka = vbNullString
+            t = "ÝÞLEM: ÝRSALÝYESÝZ (ambarlar arasý aktarým, 351 / 101)" & vbCrLf & vbCrLf & _
+                "Bono:  " & bono & vbCrLf & "Hedef:  " & hedef & IIf(Len(depo) > 0, "   (depo " & depo & ")", "") & vbCrLf & _
+                "Talep eden (alýcý):  " & alici & vbCrLf & vbCrLf & _
+                "AKSORA þunlarý yapacak:" & vbCrLf & "1) ME29N bono onayý   2) ZMC114 form çýktýsý" & vbCrLf & _
+                "3) MIGO çýkýþ + çýktý   4) MIGO giriþ + çýktý" & vbCrLf & "E-irsaliye KESÝLMEZ." & vbCrLf & vbCrLf & _
+                IIf(deneme, "Deneme dönemi: her Kaydet'ten önce ekraný sana gösterip soracak." & vbCrLf & vbCrLf, "") & "Onaylýyor musun?"
+        Else
+            If Not IRS_SURUCU_DOGRULA(sofor, tcG, tc, plaka) Then Exit Function
+            t = "ÝÞLEM: ÝRSALÝYELÝ" & vbCrLf & vbCrLf & _
+            "Bono:  " & bono & vbCrLf & "Hedef:  " & hedef & IIf(Len(depo) > 0, "   (depo " & depo & ")", "") & vbCrLf & _
             "Talep eden (alýcý):  " & alici & vbCrLf & "Þoför:  " & sofor & vbCrLf & "TC:  " & IRS_MASKE(tc) & vbCrLf & "Plaka:  " & plaka & vbCrLf & vbCrLf & _
             "AKSORA þunlarý yapacak:" & vbCrLf & "1) ME29N bono onayý   2) ZMC114 form çýktýsý" & vbCrLf & _
             "3) MIGO çýkýþ + çýktý   4) E-irsaliye (2 kopyayý sen basacaksýn)" & vbCrLf & "5) MIGO giriþ + çýktý" & vbCrLf & vbCrLf & _
             IIf(deneme, "Deneme dönemi: her Kaydet'ten önce ekraný sana gösterip soracak." & vbCrLf & vbCrLf, "") & "Onaylýyor musun?"
+        End If
         If MsgBox(t, vbYesNo + vbQuestion + vbDefaultButton2, "AKSORA | ÝRSALÝYE – ONAY") <> vbYes Then Exit Function
-        IRS_YAZ wsH, hr, 4, sofor: IRS_YAZ wsH, hr, 5, tc: IRS_YAZ wsH, hr, 6, plaka
+        If Not irsaliyesiz Then IRS_YAZ wsH, hr, 4, sofor: IRS_YAZ wsH, hr, 5, tc: IRS_YAZ wsH, hr, 6, plaka
         r = wsG.Cells(wsG.Rows.Count, 2).End(xlUp).Row + 1
         IRS_YAZ wsG, r, 1, Format$(Now, "dd.mm.yyyy hh:nn"): IRS_YAZ wsG, r, 2, "'" & bono: IRS_YAZ wsG, r, 3, hedef
         IRS_YAZ wsG, r, 9, sofor: IRS_YAZ wsG, r, 10, plaka
+        IRS_YAZ wsG, r, 11, IIf(irsaliyesiz, "IRSALIYESIZ", "IRSALIYELI")
         durum = "BASLADI": IRS_YAZ wsG, r, 8, durum
     End If
 
@@ -720,13 +734,17 @@ Public Function IRS_CALISTIR(ByVal bono As String, ByVal hedefG As String, ByVal
                 Application.StatusBar = "AKSORA: çýkýþ belgesi çýktýsý (ZMMP113)..."
                 IRS_YAZDIR ses, "ZMMP113", "P_MBLNR", cikis
             Case "IRSALIYE"
-                Application.StatusBar = "AKSORA: e-irsaliye..."
-                IRS_EIRSALIYE ses, cikis, plaka, tc, sofor, wsG, r
+                If Not irsaliyesiz Then
+                    Application.StatusBar = "AKSORA: e-irsaliye..."
+                    IRS_EIRSALIYE ses, cikis, plaka, tc, sofor, wsG, r
+                End If
             Case "IRS_NO"
-                Application.StatusBar = "AKSORA: irsaliye numarasý okunuyor (MIGO)..."
-                irsNo = IRS_IRSALIYE_NO(ses, cikis)
-                If Len(irsNo) = 0 Then GoTo IrsDur
-                IRS_YAZ wsG, r, 6, irsNo
+                If Not irsaliyesiz Then
+                    Application.StatusBar = "AKSORA: irsaliye numarasý okunuyor (MIGO)..."
+                    irsNo = IRS_IRSALIYE_NO(ses, cikis)
+                    If Len(irsNo) = 0 Then GoTo IrsDur
+                    IRS_YAZ wsG, r, 6, irsNo
+                End If
             Case "GIRIS"
                 Application.StatusBar = "AKSORA: MIGO giriþ..."
                 giris = IRS_MIGO_KAYDET(ses, "A01", bono, hedef, alici, irsNo, deneme, 0, kalem, wsG, r)
@@ -739,7 +757,7 @@ Public Function IRS_CALISTIR(ByVal bono As String, ByVal hedefG As String, ByVal
         IRS_YAZ wsG, r, 8, IRS_ADIM(k)
     Next k
     Application.StatusBar = False
-    MsgBox "Bono tamamlandý." & vbCrLf & vbCrLf & "Çýkýþ belgesi:  " & cikis & vbCrLf & "Ýrsaliye no:  " & irsNo & vbCrLf & _
+    MsgBox "Bono tamamlandý." & vbCrLf & vbCrLf & "Çýkýþ belgesi:  " & cikis & vbCrLf & "Ýrsaliye no:  " & IIf(irsaliyesiz, "(irsaliyesiz aktarým)", irsNo) & vbCrLf & _
         "Giriþ belgesi:  " & giris & vbCrLf & "Kalem:  " & kalem, vbInformation, "AKSORA | ÝRSALÝYE"
     IRS_CALISTIR = True
     Exit Function
@@ -1411,8 +1429,10 @@ Private Function IRS_MIGO_KAYDET(ByVal ses As Object, ByVal eylem As String, ByV
     If eylem = "A07" Then
         IRS_ALAN_YAZ ses, "GOHEAD-MTSNR", "1"
     Else
-        IRS_ALAN_YAZ ses, "GOHEAD-LFSNR", irsNo
-        IRS_ALAN_YAZ ses, "GOHEAD-FRBNR", irsNo
+        If Len(irsNo) > 0 Then
+            IRS_ALAN_YAZ ses, "GOHEAD-LFSNR", irsNo
+            IRS_ALAN_YAZ ses, "GOHEAD-FRBNR", irsNo
+        End If
     End If
     IRS_ALAN_YAZ ses, "GOHEAD-BKTXT", hedef
     ses.FindById("wnd[0]").SendVKey 0

@@ -1127,3 +1127,6 @@ AKSORA\KAYITLAR           AKSORA_SAP_TESHIS.txt, AKSORA_BIRIM/TASARIM_ONCESI_* y
   işlem geçmişi ve hafıza tabloları (TC gösterilmez; TC kutusu BAŞLAT'ta silinir). İş akışı modSAP IRS_CALISTIR(bono, hedef, alıcı, şoför, TC, plaka).
   İlk denemede "ME29N: sipariş seçme penceresi açılmadı": ağaç araması alanı bulamadı. Artık önce kayıtlardaki tam SAP yolları (IRS_ALAN / IRS_NESNE),
   sonra ağaç araması (ElementAt). Tablo hücreleri doğrudan [kolon,satır] yoluyla. Hata mesajı ekran bilgisini (işlem, program, ekran, pencere) içerir.
+- 28.12: İşlem türü (sayfada C12): İRSALİYELİ / İRSALİYESİZ (ambar aktarımı). İrsaliyesizde e-irsaliye ve irsaliye no adımları atlanır,
+  şoför/TC/plaka istenmez, girişte LFSNR/FRBNR boş bırakılır. Tür geçmişte K sütununda (IRSALIYELI / IRSALIYESIZ); yarım kalan bono türüyle sürer.
+  Form satırları: 12 tür, 13 bono, 14 hedef, 15 talep eden, 16 şoför, 17 TC, 18 plaka.

@@ -7752,7 +7752,7 @@ Private Sub IR_GOSTER(ByVal sec As Boolean)
         ws.Select Replace:=True
         mYonlendirme = False
         AKSORA_YATIRIM_GORUNUM ws
-        ws.Range("C12").Select
+        ws.Range("C13").Select
     End If
 Cikis:
     On Error Resume Next
@@ -7771,9 +7771,9 @@ End Sub
 
 ' Giris hucreleri (yeniden cizimde korunur; TC haric).
 Private Function IR_GIRIS_OKU(ByVal ws As Worksheet) As Variant
-    Dim a(0 To 5) As String, i As Long
-    If CStr(ws.Range("BX2").Value2) = "FORM" Then
-        For i = 0 To 5
+    Dim a(0 To 6) As String, i As Long
+    If CStr(ws.Range("BX2").Value2) = "FORM7" Then
+        For i = 0 To 6
             a(i) = Trim$(CStr(ws.Cells(12 + i, 3).Value2))
         Next i
     End If
@@ -7827,7 +7827,7 @@ Private Sub IR_CIZ(ByVal ws As Worksheet, ByVal giris As Variant)
         Set s = Y_SEKIL(ws, "Y_KPI_DEGER_" & i)
         If Not s Is Nothing Then s.TextFrame2.TextRange.Font.Size = 14
     Next i
-    ws.Range("A9").Value2 = "Bono numarasýný, þoförü ve plakayý yaz, BAÞLAT'a bas. AKSORA: ME29N onay › ZMC114 form › MIGO çýkýþ › e-irsaliye (2 kopyayý sen basarsýn) › MIGO giriþ." & _
+    ws.Range("A9").Value2 = "Ýþlem türünü seç, bono numarasýný (irsaliyeliyse þoför, TC, plaka) yaz, BAÞLAT'a bas. AKSORA: ME29N onay › ZMC114 form › MIGO çýkýþ › e-irsaliye (2 kopyayý sen basarsýn) › MIGO giriþ." & _
         "   |   Yarým kalan bono: numarasýný yazýp BAÞLAT, kaldýðý yerden sürer.   |   Sen onaylamadan SAP'ye kayýt atýlmaz."
     With ws.Range("A9").Font
         .Name = "Aptos": .Size = 9: .Italic = True: .Color = RGB(100, 116, 139)
@@ -7836,14 +7836,15 @@ Private Sub IR_CIZ(ByVal ws As Worksheet, ByVal giris As Variant)
     r = 11
     Y_BOLUM ws, r, "1) YENÝ ÝÞLEM", "Sarý kutularý doldur. 'Otomatik' yazanlarý boþ býrakabilirsin: bonodaki depoya göre hafýzadan gelir.", 12
     ws.Rows(r).RowHeight = 30
-    etiket = Array("Bono no (belge no)", "Hedef / talep eden birim", "Talep eden kiþi (alýcý)", "Þoför ad soyad", "Þoför TC kimlik no", "Araç plakasý")
-    ipucu = Array("Zorunlu. 10 hane, ör. 4910024535 (yarým kalan bono da buradan sürer).", _
+    etiket = Array("Ýþlem türü", "Bono no (belge no)", "Hedef / talep eden birim", "Talep eden kiþi (alýcý)", "Þoför ad soyad", "Þoför TC kimlik no", "Araç plakasý")
+    ipucu = Array("ÝRSALÝYELÝ: e-irsaliye kesilir.  ÝRSALÝYESÝZ: ambarlar arasý aktarým, sadece çýkýþ 351 + giriþ 101 (þoför/TC/plaka gerekmez).", _
+        "Zorunlu. 10 hane, ör. 4910024535 (yarým kalan bono da buradan sürer).", _
         "Otomatik: bonodaki depodan (ör. MERKEZ KA). Yeni bir hedefse yaz; bir kez yazman yeter.", _
         "Otomatik: hedefin hafýzadaki kiþisi (ör. N.ÖZTÜRK). Deðiþtirmek istersen yaz.", _
-        "Zorunlu. Her seferinde deðiþir.", _
-        "Zorunlu (boþsa son kullanýlan sorulur). Baþlatýnca bu kutudan silinir; yalnýz gizli hafýzada, maskeli tutulur.", _
-        "Zorunlu. Ör. 34ABC123 (boþluk ve tire otomatik silinir).")
-    For i = 0 To 5
+        "Ýrsaliyeli iþlemde zorunlu. Her seferinde deðiþir.", _
+        "Ýrsaliyeli iþlemde zorunlu (boþsa son kullanýlan sorulur). Baþlatýnca bu kutudan silinir; yalnýz gizli hafýzada, maskeli tutulur.", _
+        "Ýrsaliyeli iþlemde zorunlu. Ör. 34ABC123 (boþluk ve tire otomatik silinir).")
+    For i = 0 To 6
         r = 12 + i
         ws.Rows(r).RowHeight = 26
         ws.Cells(r, 2).Value2 = etiket(i)
@@ -7860,7 +7861,7 @@ Private Sub IR_CIZ(ByVal ws As Worksheet, ByVal giris As Variant)
             .Locked = False
             .Borders.LineStyle = xlContinuous: .Borders.Weight = xlThin: .Borders.Color = RGB(230, 200, 120)
         End With
-        If i <> 4 Then ws.Cells(r, 3).Value2 = giris(i)
+        If i <> 5 Then ws.Cells(r, 3).Value2 = giris(i)
         ws.Cells(r, 6).Value2 = ipucu(i)
         With ws.Range(ws.Cells(r, 6), ws.Cells(r, 9))
             .Merge
@@ -7868,7 +7869,15 @@ Private Sub IR_CIZ(ByVal ws As Worksheet, ByVal giris As Variant)
             .HorizontalAlignment = xlLeft: .VerticalAlignment = xlCenter: .IndentLevel = 1: .WrapText = True
         End With
     Next i
-    ws.Range("BX2").Value2 = "FORM"
+    ws.Range("BX2").Value2 = "FORM7"
+    If Len(CStr(ws.Range("C12").Value2)) = 0 Then ws.Range("C12").Value2 = "ÝRSALÝYELÝ"
+    On Error Resume Next
+    With ws.Range("C12:E12").Validation
+        .Delete
+        .Add Type:=xlValidateList, AlertStyle:=xlValidAlertStop, Formula1:="ÝRSALÝYELÝ,ÝRSALÝYESÝZ (ambar aktarýmý)"
+        .IgnoreBlank = True: .InCellDropdown = True
+    End With
+    On Error GoTo 0
     ' Hedef kutusunda hafizadaki hedefler acilir liste (yazmak da serbest).
     If hSon >= 2 Then
         For i = 2 To hSon
@@ -7876,7 +7885,7 @@ Private Sub IR_CIZ(ByVal ws As Worksheet, ByVal giris As Variant)
         Next i
         If Len(liste) > 0 Then
             On Error Resume Next
-            With ws.Range("C13:E13").Validation
+            With ws.Range("C14:E14").Validation
                 .Delete
                 .Add Type:=xlValidateList, AlertStyle:=xlValidAlertInformation, Formula1:=liste
                 .IgnoreBlank = True: .InCellDropdown = True: .ShowError = False
@@ -7889,10 +7898,10 @@ Private Sub IR_CIZ(ByVal ws As Worksheet, ByVal giris As Variant)
     Set s = Y_SEKIL(ws, "IR_BASLAT")
     If Not s Is Nothing Then s.TextFrame2.TextRange.Font.Size = 16
     Y_DUGME ws, "IR_TEMIZLE", "TEMÝZLE", ws.Columns(10).Left, ws.Rows(15).top + 2, ws.Columns(10).Width + ws.Columns(11).Width, ws.Rows(15).Height * 2 - 4, RGB(148, 163, 184), "AKSORA_IRS_TEMIZLE"
-    Y_DUGME ws, "IR_YENILE", "YENÝLE", ws.Columns(10).Left, ws.Rows(17).top + 2, ws.Columns(10).Width + ws.Columns(11).Width, ws.Rows(17).Height - 4, RGB(12, 45, 79), "AKSORA_IRS_YENILE"
+    Y_DUGME ws, "IR_YENILE", "YENÝLE", ws.Columns(10).Left, ws.Rows(17).top + 2, ws.Columns(10).Width + ws.Columns(11).Width, ws.Rows(17).Height * 2 - 4, RGB(12, 45, 79), "AKSORA_IRS_YENILE"
     ' 2) Gecmis
-    r = 19
-    ws.Rows(18).RowHeight = 12
+    r = 20
+    ws.Rows(19).RowHeight = 12
     Y_BOLUM ws, r, "2) ÝÞLEM GEÇMÝÞÝ  •  " & (nTam + nYarim) & " bono", "En yeni üstte. Yarým kalan: bono numarasýný yukarý yazýp BAÞLAT.", 12
     ws.Rows(r).RowHeight = 30
     r = r + 1
@@ -7919,7 +7928,8 @@ Private Sub IR_CIZ(ByVal ws As Worksheet, ByVal giris As Variant)
             veri(i, 7) = CStr(wsG.Cells(gSon - i + 1, 7).Value2)
             veri(i, 8) = CStr(wsG.Cells(gSon - i + 1, 9).Value2)
             veri(i, 9) = CStr(wsG.Cells(gSon - i + 1, 10).Value2)
-            veri(i, 10) = IRS_DURUM_METNI(CStr(wsG.Cells(gSon - i + 1, 8).Value2))
+            veri(i, 10) = IRS_DURUM_METNI(CStr(wsG.Cells(gSon - i + 1, 8).Value2)) & _
+                IIf(CStr(wsG.Cells(gSon - i + 1, 11).Value2) = "IRSALIYESIZ", "  •  irsaliyesiz", "")
         Next i
         sonR = a1 + n - 1
         ws.Range(ws.Cells(a1, 2), ws.Cells(sonR, 12)).NumberFormat = "@"
@@ -7936,7 +7946,7 @@ Private Sub IR_CIZ(ByVal ws As Worksheet, ByVal giris As Variant)
         For i = a1 To sonR
             With ws.Cells(i, 11)
                 .Font.bold = True: .HorizontalAlignment = xlCenter: .ShrinkToFit = True
-                If CStr(.Value2) = "TAMAMLANDI" Then
+                If Left$(CStr(.Value2), 10) = "TAMAMLANDI" Then
                     .Interior.Color = RGB(220, 252, 231): .Font.Color = RGB(21, 128, 61)
                 Else
                     .Interior.Color = RGB(254, 243, 199): .Font.Color = RGB(180, 83, 9)
@@ -7984,32 +7994,33 @@ Private Sub IR_CIZ(ByVal ws As Worksheet, ByVal giris As Variant)
 End Sub
 
 Public Sub AKSORA_IRS_BASLAT()
-    Dim ws As Worksheet, g(0 To 5) As String, i As Long, tamam As Boolean, ev As Boolean
+    Dim ws As Worksheet, g(0 To 6) As String, i As Long, tamam As Boolean, ev As Boolean, irsz As Boolean
     Set ws = ADM_WS(IR_SAYFA)
     If ws Is Nothing Then Exit Sub
-    For i = 0 To 5
+    For i = 0 To 6
         g(i) = Trim$(CStr(ws.Cells(12 + i, 3).Value2))
     Next i
-    If Len(g(0)) = 0 Then
+    If Len(g(1)) = 0 Then
         MsgBox "Bono numarasýný yaz.", vbExclamation, "AKSORA | ÝRSALÝYE"
-        ws.Range("C12").Select
+        ws.Range("C13").Select
         Exit Sub
     End If
+    irsz = (InStr(1, g(0), "AKTARIM", vbTextCompare) > 0 Or InStr(g(0), "SÝZ") > 0 Or InStr(1, g(0), "SIZ", vbTextCompare) > 0)
     ' TC ekranda kalmaz: okununca kutudan silinir.
     ev = application.EnableEvents: application.EnableEvents = False
-    ws.Range("C16").Value2 = vbNullString
+    ws.Range("C17").Value2 = vbNullString
     application.EnableEvents = ev
-    tamam = IRS_CALISTIR(g(0), g(1), g(2), g(3), g(4), g(5))
+    tamam = IRS_CALISTIR(g(1), g(2), g(3), g(4), g(5), g(6), irsz)
     If tamam Then
         ev = application.EnableEvents: application.EnableEvents = False
-        For i = 0 To 5
+        For i = 1 To 6
             ws.Cells(12 + i, 3).Value2 = vbNullString
         Next i
         application.EnableEvents = ev
     End If
     On Error Resume Next
     IR_GOSTER False
-    ws.Range("C12").Select
+    ws.Range("C13").Select
     On Error GoTo 0
 End Sub
 
@@ -8018,11 +8029,12 @@ Public Sub AKSORA_IRS_TEMIZLE()
     Set ws = ADM_WS(IR_SAYFA)
     If ws Is Nothing Then Exit Sub
     ev = application.EnableEvents: application.EnableEvents = False
-    For i = 0 To 5
+    For i = 1 To 6
         ws.Cells(12 + i, 3).Value2 = vbNullString
     Next i
+    ws.Range("C12").Value2 = "ÝRSALÝYELÝ"
     application.EnableEvents = ev
-    ws.Range("C12").Select
+    ws.Range("C13").Select
 End Sub
 
 Public Sub AKSORA_IRS_YENILE()
