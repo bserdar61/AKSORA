@@ -1653,7 +1653,7 @@ const Sayac = (() => {
 })();
 /* Fotoğrafı derinlik haritasıyla kabartıp WebGL'de çizer: duruşu ve yüzü aynı kalır, bakış açısı değişir.
    Çözünürlük hiç düşmez; bilgisayar zorlanırsa yalnız kareler seyrekleşir. WebGL hiç yoksa null döner, düz fotoğraf salınır. */
-async function ucBoyut(foto, derinlik) {
+async function ucBoyut(foto, derinlik, kayboldu) {
   if (!derinlik) return null;
   const tuval = document.getElementById("uc"), kok = document.documentElement;
   let gl = tuval.getContext("webgl", { alpha: true, antialias: true, failIfMajorPerformanceCaveat: true });
@@ -1789,7 +1789,7 @@ void main(){
     gl.uniform1f(U.guc, h.tara); gl.uniform1f(U.tara, .5 - .62 * Math.cos(t * 1.45));
     gl.drawElements(gl.TRIANGLES, ag, gl.UNSIGNED_SHORT, 0);
   }
-  tuval.addEventListener("webglcontextlost", () => { calis(false); });
+  tuval.addEventListener("webglcontextlost", () => { calis(false); kayboldu(); });
   const calis = evet => {
     cancelAnimationFrame(ucus);
     kok.classList.toggle("uc", evet);
@@ -1831,7 +1831,18 @@ const Isa = (() => {
     hareketUygula();
     if (hareketli) belir();
   };
-  if (Tema.FOTO_VAR) ucBoyut(foto, "").then(u => { uc = u; hareketUygula(); }, h => console.warn(h));
+  // Ekran kartı uykudan dönünce veya zorlanınca 3D çizimi düşürebilir: temiz bir tuvalle yeniden kurulur, o arada düz fotoğraf görünür
+  let deneme = 0;
+  const ucKur = () => ucBoyut(foto, "", () => {
+    uc = null;
+    const ara = Math.min(60000, 1000 * 2 ** deneme++);
+    setTimeout(() => {
+      const eski = document.getElementById("uc");
+      eski.replaceWith(eski.cloneNode(false));
+      ucKur();
+    }, ara);
+  }).then(u => { uc = u; hareketUygula(); }, h => console.warn(h));
+  if (Tema.FOTO_VAR) ucKur();
   const soyle = (m, sure) => {
     clearTimeout(zaman);
     balon.textContent = m;
